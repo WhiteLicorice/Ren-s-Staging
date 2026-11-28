@@ -1,0 +1,113 @@
+# Scratch loop for the intermittent macOS failure of the PS1 reference.
+# Dispatched from branch c125-ps1mac only. It runs verify.sh many times in one
+# job, keeps every log, and adds temporary diagnostics to the case runner in
+# the runner's own copy. Delete the branch after the lane closes.
+name: c125-ps1mac-loop
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit or branch of WhiteLicorice/Ren-s-Materials to test'
+        required: false
+        default: '1870082f4e247d68f91012312fca7c182a480231'
+        type: string
+      iterations:
+        description: 'How many verify.sh runs'
+        required: false
+        default: '20'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: c125-ps1mac-loop
+  cancel-in-progress: false
+
+jobs:
+  loop:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out the materials repository
+        uses: actions/checkout@v7
+        with:
+          repository: WhiteLicorice/Ren-s-Materials
+          ssh-key: ${{ secrets.MATERIALS_DEPLOY_KEY }}
+          ref: ${{ inputs.ref }}
+          path: materials
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+
+      - name: Fetch the starter submodule
+        run: git -C materials submodule update --init -- "CMSC 125/Lecture/ps1/starter"
+        shell: bash
+
+      - name: Record what this run grades
+        run: |
+          git -C materials rev-parse HEAD
+          git -C "materials/CMSC 125/Lecture/ps1/starter" rev-parse HEAD
+          cc --version
+          sw_vers
+        shell: bash
+
+      # Temporary diagnostics: print the controller's stderr and the tail of
+      # every trace file for a failing case. The published runner prints only
+      # the exit-code mismatch today, which hides the fault message.
+      - name: Add temporary diagnostics to the case runner
+        run: |
+          python3 ".github/scripts/c125-ps1mac-patch.py" \
+            "materials/CMSC 125/Lecture/ps1/starter/tools/check_cases.py"
+        shell: bash
+
+      - name: Loop verify.sh
+        env:
+          ITERATIONS: ${{ inputs.iterations }}
+        run: |
+          set -u
+          logs="$RUNNER_TEMP/logs"
+          mkdir -p "$logs"
+          fails=0
+          for i in $(seq 1 "$ITERATIONS"); do
+            log="$logs/run-$i.log"
+            start=$(date +%s)
+            if bash "materials/CMSC 125/Lecture/ps1/reference/verify.sh" >"$log" 2>&1; then
+              echo "iteration $i PASS $(( $(date +%s) - start ))s"
+            else
+              fails=$((fails + 1))
+              echo "iteration $i FAIL $(( $(date +%s) - start ))s"
+            fi
+          done
+          {
+            echo "iterations: $ITERATIONS"
+            echo "failures: $fails"
+            echo "passes: $(( ITERATIONS - fails ))"
+          } | tee "$logs/summary.txt"
+        shell: bash
+
+      - name: Extract first failing lines
+        if: always()
+        run: |
+          logs="$RUNNER_TEMP/logs"
+          summary="$logs/failures.txt"
+          : > "$summary"
+          for log in "$logs"/run-*.log; do
+            if grep -qE '^\[FAIL\]|the two runs exited differently|the two runs reported differently|the two checkers|verify\.sh:' "$log"; then
+              {
+                echo "=== $log ==="
+                grep -nE '^\[FAIL\]|^ +exit code:|^ +stderr|^ +diagnostic|^the two runs|^ +[0-9]+ process|^All published|^Some checks|^verify\.sh:|^\[SKIP\]' "$log" | head -40
+              } >> "$summary"
+            fi
+          done
+          cat "$summary"
+        shell: bash
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c125-ps1mac-logs-${{ github.run_id }}
+          path: ${{ runner.temp }}/logs
+          if-no-files-found: warn
