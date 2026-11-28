@@ -1,7 +1,7 @@
 # Scratch loop for the intermittent macOS failure of the PS1 reference.
-# Dispatched from branch c125-ps1mac only. It runs verify.sh many times in one
-# job, keeps every log, and adds temporary diagnostics to the case runner in
-# the runner's own copy. Delete the branch after the lane closes.
+# Dispatched from branch c125-ps1mac only. It keeps every log as an artifact and
+# adds temporary diagnostics to the case runner in the runner's own copy.
+# Delete the branch after the lane closes.
 name: c125-ps1mac-loop
 
 on:
@@ -13,10 +13,18 @@ on:
         default: '1870082f4e247d68f91012312fca7c182a480231'
         type: string
       iterations:
-        description: 'How many verify.sh runs'
+        description: 'How many iterations'
         required: false
-        default: '20'
+        default: '100'
         type: string
+      mode:
+        description: 'corpus: tools/check_cases.py cases; verify: verify.sh'
+        required: false
+        default: 'corpus'
+        type: choice
+        options:
+          - corpus
+          - verify
 
 permissions:
   contents: read
@@ -69,46 +77,68 @@ jobs:
             "materials/CMSC 125/Lecture/ps1/starter/tools/check_cases.py"
         shell: bash
 
-      - name: Loop verify.sh
+      - name: Build one work copy
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          bash "materials/CMSC 125/Lecture/ps1/reference/verify.sh" \
+            "$RUNNER_TEMP/work" >"$RUNNER_TEMP/logs/build.log" 2>&1 \
+            || echo "the first verify.sh run failed; its log is build.log"
+        shell: bash
+
+      - name: Loop the corpus or verify.sh
         env:
           ITERATIONS: ${{ inputs.iterations }}
+          MODE: ${{ inputs.mode }}
         run: |
           set -u
           logs="$RUNNER_TEMP/logs"
-          mkdir -p "$logs"
           fails=0
           for i in $(seq 1 "$ITERATIONS"); do
-            log="$logs/run-$i.log"
-            start=$(date +%s)
-            if bash "materials/CMSC 125/Lecture/ps1/reference/verify.sh" >"$log" 2>&1; then
-              echo "iteration $i PASS $(( $(date +%s) - start ))s"
+            if [ "$MODE" = "verify" ]; then
+              log="$logs/verify-$i.log"
+              start=$(date +%s)
+              if bash "materials/CMSC 125/Lecture/ps1/reference/verify.sh" >"$log" 2>&1; then
+                echo "iteration $i PASS $(( $(date +%s) - start ))s"
+              else
+                fails=$((fails + 1))
+                echo "iteration $i FAIL $(( $(date +%s) - start ))s"
+              fi
             else
-              fails=$((fails + 1))
-              echo "iteration $i FAIL $(( $(date +%s) - start ))s"
+              log="$logs/corpus-$i.log"
+              start=$(date +%s)
+              if ( cd "$RUNNER_TEMP/work" && python3 tools/check_cases.py cases ) >"$log" 2>&1; then
+                echo "iteration $i PASS $(( $(date +%s) - start ))s"
+              else
+                fails=$((fails + 1))
+                echo "iteration $i FAIL $(( $(date +%s) - start ))s"
+              fi
             fi
           done
           {
+            echo "mode: $MODE"
             echo "iterations: $ITERATIONS"
             echo "failures: $fails"
             echo "passes: $(( ITERATIONS - fails ))"
           } | tee "$logs/summary.txt"
         shell: bash
 
-      - name: Extract first failing lines
+      - name: Extract first failing blocks
         if: always()
         run: |
           logs="$RUNNER_TEMP/logs"
           summary="$logs/failures.txt"
           : > "$summary"
-          for log in "$logs"/run-*.log; do
-            if grep -qE '^\[FAIL\]|the two runs exited differently|the two runs reported differently|the two checkers|verify\.sh:' "$log"; then
+          for log in "$logs"/corpus-*.log "$logs"/verify-*.log "$logs"/build.log; do
+            [ -f "$log" ] || continue
+            if grep -qE '^\[FAIL\]|^the two runs|^the checker killed|^Some checks' "$log"; then
               {
-                echo "=== $log ==="
-                grep -nE '^\[FAIL\]|^ +exit code:|^ +stderr|^ +diagnostic|^the two runs|^ +[0-9]+ process|^All published|^Some checks|^verify\.sh:|^\[SKIP\]' "$log" | head -40
+                echo "=== $(basename "$log") ==="
+                awk '/^\[FAIL\]/{show=25} show>0{print; show--}' "$log"
+                grep -nE '^the two runs|^the checker killed|^Some checks|^verify\.sh:' "$log" || true
               } >> "$summary"
             fi
           done
-          cat "$summary"
+          head -400 "$summary"
         shell: bash
 
       - name: Upload the logs
