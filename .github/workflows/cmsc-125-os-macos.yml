@@ -334,38 +334,15 @@ jobs:
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           make test-mac STAGE=4
 
-      # The serial log holds one KTEST ASSERT line per assertion, and each line
-      # carries the assertion expression from the reference case. Print the
-      # case name and the pass or fail result only.
-      #
-      # This step writes to the public log, not to the capture file. The report
-      # step's filter holds no KTEST BEGIN or KTEST END pattern, so a capture
-      # here would never reach the log. The log holds CRLF line endings, and the
-      # controller strips the carriage return before it parses the log
-      # (tests/run-tests.sh:125), so this step does the same.
-      - name: Show stage 4 create-file serial logs
+      # The controller's verdict is the gate result. It checks the completion
+      # record and the idle end state, which a bare KTEST END line does not.
+      # Read the verdicts from the stage 4 capture, so this summary cannot call
+      # a failing boot a pass.
+      - name: Show the stage 4 verdicts
         if: always()
-        working-directory: "materials/CMSC 125/Laboratory/os-reference"
         shell: bash
         run: |
-          for log in build/logs/stage4_create_file.boot*.serial.log; do
-            [ -f "$log" ] || continue
-            tr -d '\r' < "$log" | awk '
-              /^KTEST END / {
-                name = ""
-                failures = ""
-                for (i = 3; i <= NF; i++) {
-                  if ($i ~ /^name=/) name = substr($i, 6)
-                  if ($i ~ /^failures=/) failures = substr($i, 10)
-                }
-                if (name != "" && failures != "") {
-                  result = "fail"
-                  if (failures == "0") result = "pass"
-                  printf "case=%s result=%s\n", name, result
-                }
-              }
-            '
-          done
+          grep -h '^KTEST VERDICT case=stage4_' "$RUNNER_TEMP/full-output.txt" 2>/dev/null || true
 
       - name: Reference controller self-tests pass
         working-directory: "materials/CMSC 125/Laboratory/os-reference"

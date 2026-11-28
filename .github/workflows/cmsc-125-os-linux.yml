@@ -122,7 +122,7 @@ jobs:
           ./runtime | grep -q 'the compiler runs'
 
       # The bootcamp manual prints both ISO links and the release folders
-      # (cmsc-125-b1.md:198). Check that each link answers and that the
+      # (cmsc-125-b1.md:201). Check that each link answers and that the
       # published checksum list still holds the file.
       - name: Check the bootcamp ISO URLs and published checksums
         run: |
@@ -145,7 +145,7 @@ jobs:
         working-directory: "materials/CMSC 125/Laboratory/os-starter"
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 1 manual prints make and make run (cmsc-125-lab1.md:184-185).
+          # The Lab 1 manual prints make and make run (cmsc-125-lab1.md:187-188).
           make
 
       - name: Starter boots and prints its banner
@@ -188,7 +188,7 @@ jobs:
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 1 manual prints this command and its exit code
-          # (cmsc-125-lab1.md:226-234).
+          # (cmsc-125-lab1.md:229-237).
           set +e
           out="$(make test STAGE=1 2>&1)"
           rc=$?
@@ -265,10 +265,10 @@ jobs:
         working-directory: "materials/CMSC 125/Laboratory/os-reference"
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 1 manual prints this command at cmsc-125-lab1.md:387. The
+          # The Lab 1 manual prints this command at cmsc-125-lab1.md:390. The
           # case is the listing the manual has the student save as
           # tests/cases/order.c. Extract it from the page. The macOS suite adds
-          # a PATH and CC block here (cmsc-125-lab1.md:393-394). Ubuntu's clang
+          # a PATH and CC block here (cmsc-125-lab1.md:396-397). Ubuntu's clang
           # is the compiler make already selects, so the command runs as printed.
           python3 - "$GITHUB_WORKSPACE/materials/CMSC 125/Laboratory/lab1/cmsc-125-lab1.md" > tests/cases/order.c <<'PY'
           import re
@@ -353,37 +353,15 @@ jobs:
           # The Lab 4 manual prints this command (cmsc-125-lab4.md:437).
           make test STAGE=4
 
-      # The serial log holds one KTEST ASSERT line per assertion. Each line
-      # carries the assertion expression from the reference case. Print the
-      # case name and the pass or fail result only.
-      #
-      # The log holds CRLF line endings. The controller strips the carriage
-      # return before it parses the log (tests/run-tests.sh:125), so this step
-      # does the same. Without the strip, the failures field reads "0\r" and
-      # every case reports fail.
-      - name: Show stage 4 case results
+      # The controller's verdict is the gate result. It checks the completion
+      # record and the idle end state, which a bare KTEST END line does not.
+      # Read the verdicts from the stage 4 capture, so this summary cannot call
+      # a failing boot a pass.
+      - name: Show the stage 4 verdicts
         if: always()
-        working-directory: "materials/CMSC 125/Laboratory/os-reference"
         shell: bash
         run: |
-          for log in build/logs/stage4_create_file.boot*.serial.log; do
-            [ -f "$log" ] || continue
-            tr -d '\r' < "$log" | awk '
-              /^KTEST END / {
-                name = ""
-                failures = ""
-                for (i = 3; i <= NF; i++) {
-                  if ($i ~ /^name=/) name = substr($i, 6)
-                  if ($i ~ /^failures=/) failures = substr($i, 10)
-                }
-                if (name != "" && failures != "") {
-                  result = "fail"
-                  if (failures == "0") result = "pass"
-                  printf "case=%s result=%s\n", name, result
-                }
-              }
-            '
-          done
+          grep -h '^KTEST VERDICT case=stage4_' "$RUNNER_TEMP/full-output.txt" 2>/dev/null || true
 
       - name: Reference controller self-tests pass
         working-directory: "materials/CMSC 125/Laboratory/os-reference"

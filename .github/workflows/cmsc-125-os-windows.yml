@@ -185,7 +185,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 1 manual prints make and make run (cmsc-125-lab1.md:184-185).
+          # The Lab 1 manual prints make and make run (cmsc-125-lab1.md:187-188).
           make
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
@@ -258,7 +258,7 @@ jobs:
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 1 manual prints this command and its exit code
-          # (cmsc-125-lab1.md:226-234).
+          # (cmsc-125-lab1.md:229-237).
           set +e
           out="$(make test STAGE=1 2>&1)"
           rc=$?
@@ -395,10 +395,10 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 1 manual prints this command at cmsc-125-lab1.md:387. The
+          # The Lab 1 manual prints this command at cmsc-125-lab1.md:390. The
           # case is the listing the manual has the student save as
           # tests/cases/order.c. Extract it from the page. The macOS suite adds
-          # a PATH and CC block here (cmsc-125-lab1.md:393-394). Ubuntu's clang
+          # a PATH and CC block here (cmsc-125-lab1.md:396-397). Ubuntu's clang
           # is the compiler make already selects, so the command runs as printed.
           python3 - "$GITHUB_WORKSPACE/materials/CMSC 125/Laboratory/lab1/cmsc-125-lab1.md" > tests/cases/order.c <<'PY'
           import re
@@ -532,26 +532,15 @@ jobs:
           wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
           exit $LASTEXITCODE
 
-      - name: Show stage 4 case results
+      # The controller's verdict is the gate result. It checks the completion
+      # record and the idle end state, which a bare KTEST END line does not.
+      # Read the verdicts from the stage 4 capture, so this summary cannot call
+      # a failing boot a pass.
+      - name: Show the stage 4 verdicts
         if: always()
         run: |
           $script = @'
-          cd "materials/CMSC 125/Laboratory/os-reference"
-          for log in build/logs/stage4_create_file.boot*.serial.log; do
-            [ -f "$log" ] || continue
-            tr -d '\r' < "$log" | awk '
-              /^KTEST END / {
-                name = ""
-                failures = ""
-                for (i = 3; i <= NF; i++) {
-                  if ($i ~ /^name=/) name = substr($i, 6)
-                  if ($i ~ /^failures=/) failures = substr($i, 10)
-                }
-                if (name != "" && failures != "")
-                  printf "case=%s result=%s\n", name, failures == "0" ? "pass" : "fail"
-              }
-            '
-          done
+          grep -h '^KTEST VERDICT case=stage4_' "$RUNNER_TEMP/full-output.txt" 2>/dev/null || true
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
           # wsl.exe drops the backslashes from a Windows path, so wslpath gets
