@@ -77,6 +77,8 @@ jobs:
         run: |
           python3 "staging/.github/scripts/c125-ps1mac-patch.py" \
             "materials/CMSC 125/Lecture/ps1/starter/tools/check_cases.py"
+          python3 "staging/.github/scripts/c125-ps1mac-controller-probe.py" \
+            "materials/CMSC 125/Lecture/ps1/reference/src/controller.c"
         shell: bash
 
       - name: Build one work copy
