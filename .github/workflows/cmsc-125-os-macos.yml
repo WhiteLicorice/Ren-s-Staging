@@ -264,7 +264,7 @@ jobs:
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 4 manual prints make disk-mac in its six-command block
-          # (cmsc-125-lab4.md:400). Run it as printed and read the size back.
+          # (cmsc-125-lab4.md:399). Run it as printed and read the size back.
           make disk-mac
           size=$(wc -c < build/disk.tar)
           echo "build/disk.tar is $size bytes"

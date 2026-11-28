@@ -80,7 +80,7 @@ jobs:
           Write-Output "kernel: $kernel"
           if ($kernel -notmatch 'WSL2') { throw "Ubuntu did not start at version 2: $kernel" }
 
-      # The install line is the lab line (cmsc-125-lab3.md:203) plus `make`,
+      # The install line is the lab line (cmsc-125-lab3.md:202) plus `make`,
       # which cmsc-125-b1.md:147 installs.
       - name: Install the Ubuntu toolchain
         run: |
@@ -185,7 +185,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 1 manual prints make and make run (cmsc-125-lab1.md:176-177).
+          # The Lab 1 manual prints make and make run (cmsc-125-lab1.md:175-176).
           make
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
@@ -297,7 +297,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 2 manual prints this command (cmsc-125-lab2.md:253).
+          # The Lab 2 manual prints this command (cmsc-125-lab2.md:265).
           make test STAGE=2
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
@@ -314,7 +314,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 3 manual prints this command (cmsc-125-lab3.md:277).
+          # The Lab 3 manual prints this command (cmsc-125-lab3.md:276).
           make test STAGE=3
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
@@ -395,11 +395,11 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 1 manual prints this command at cmsc-125-lab1.md:379. The
+          # The Lab 1 manual prints this command at cmsc-125-lab1.md:378. The
           # case is the listing the manual has the student save as
           # tests/cases/order.c. Extract it from the page. The macOS suite adds
-          # a CC prefix here (cmsc-125-lab1.md:382). Ubuntu's clang is the
-          # compiler make already selects, so the command runs as printed.
+          # a PATH and CC block here (cmsc-125-lab1.md:384-385). Ubuntu's clang
+          # is the compiler make already selects, so the command runs as printed.
           python3 - "$GITHUB_WORKSPACE/materials/CMSC 125/Laboratory/lab1/cmsc-125-lab1.md" > tests/cases/order.c <<'PY'
           import re
           import sys
@@ -434,9 +434,10 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 2 manual prints this command at cmsc-125-lab2.md:427 and
-          # the CC prefix at :430. The case is the listing the manual has the
-          # student save as tests/cases/flags.c. Extract it from the page.
+          # The Lab 2 manual prints this command at cmsc-125-lab2.md:426 and
+          # the macOS PATH and CC block at :432-433. The case is the listing the
+          # manual has the student save as tests/cases/flags.c. Extract it from
+          # the page.
           python3 - "$GITHUB_WORKSPACE/materials/CMSC 125/Laboratory/lab2/cmsc-125-lab2.md" > tests/cases/flags.c <<'PY'
           import re
           import sys
@@ -471,8 +472,8 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 3 manual prints this command at cmsc-125-lab3.md:496-497
-          # and the CC prefix at :504.
+          # The Lab 3 manual prints this command at cmsc-125-lab3.md:495-496
+          # and the macOS PATH and CC block at :506-507.
           set +e
           out="$(bash tests/run-tests.sh --case stage3_user_app --source tests/cases/stage3_user_app.c --assertions 4 2>&1)"
           rc=$?
@@ -496,7 +497,7 @@ jobs:
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 4 manual prints this command at cmsc-125-lab4.md:687-688 and
-          # the CC prefix at :691.
+          # the macOS PATH and CC block at :693-694.
           set +e
           out="$(bash tests/run-tests.sh --case stage4_persistence --source tests/cases/stage4_persistence.c --assertions 3 --boots 2 2>&1)"
           rc=$?
@@ -519,7 +520,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 4 manual prints this command (cmsc-125-lab4.md:438).
+          # The Lab 4 manual prints this command (cmsc-125-lab4.md:437).
           make test STAGE=4
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
@@ -567,7 +568,7 @@ jobs:
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 4 manual prints this command and its 48-check count
-          # (cmsc-125-lab4.md:441).
+          # (cmsc-125-lab4.md:440).
           set +e
           out="$(make test-harness 2>&1)"
           rc=$?
