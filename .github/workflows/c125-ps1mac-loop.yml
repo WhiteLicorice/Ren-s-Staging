@@ -30,6 +30,13 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 120
     steps:
+      - name: Check out this workflow's own branch
+        uses: actions/checkout@v7
+        with:
+          path: staging
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Check out the materials repository
         uses: actions/checkout@v7
         with:
@@ -58,7 +65,7 @@ jobs:
       # the exit-code mismatch today, which hides the fault message.
       - name: Add temporary diagnostics to the case runner
         run: |
-          python3 ".github/scripts/c125-ps1mac-patch.py" \
+          python3 "staging/.github/scripts/c125-ps1mac-patch.py" \
             "materials/CMSC 125/Lecture/ps1/starter/tools/check_cases.py"
         shell: bash
 
