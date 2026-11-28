@@ -26,6 +26,7 @@ on:
           - corpus
           - verify
           - single
+          - pair
 
 permissions:
   contents: read
@@ -87,7 +88,7 @@ jobs:
         shell: bash
 
       - name: Loop the corpus or verify.sh
-        if: inputs.mode != 'single'
+        if: inputs.mode == 'corpus' || inputs.mode == 'verify'
         env:
           ITERATIONS: ${{ inputs.iterations }}
           MODE: ${{ inputs.mode }}
@@ -139,6 +140,16 @@ jobs:
           exit "$status"
         shell: bash
 
+      - name: Two concurrent checkers on the cleanup cases
+        if: inputs.mode == 'pair'
+        run: |
+          mkdir -p "$RUNNER_TEMP/work/cleanup-only"
+          cp "$RUNNER_TEMP/work/cases/cleanup/"* "$RUNNER_TEMP/work/cleanup-only/"
+          python3 staging/.github/scripts/c125-ps1mac-pair.py \
+            "$RUNNER_TEMP/work" cleanup-only 200 \
+            2>&1 | tee "$RUNNER_TEMP/logs/pair.log"
+        shell: bash
+
       - name: Extract first failing blocks
         if: always()
         run: |
@@ -150,7 +161,7 @@ jobs:
             if grep -qE '^\[FAIL\]|^iteration [0-9]+:|^the two runs|^the checker killed|^Some checks' "$log"; then
               {
                 echo "=== $(basename "$log") ==="
-                awk '/^\[FAIL\]/{show=25} /^iteration [0-9]+: /{show=25} show>0{print; show--}' "$log"
+                awk '/^\[FAIL\]/{show=40} /^iteration [0-9]+: /{show=40} show>0{print; show--}' "$log"
                 grep -nE '^the two runs|^the checker killed|^Some checks|^verify\.sh:' "$log" || true
               } >> "$summary"
             fi
