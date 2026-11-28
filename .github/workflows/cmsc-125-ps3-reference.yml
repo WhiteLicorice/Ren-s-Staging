@@ -62,7 +62,7 @@ jobs:
       # verify.sh copies the starter to a temporary directory. It overlays
       # reference/src/*.c, runs the starter's own check.sh, runs the student
       # example, then runs both self-test files. Expect 40/40 cases, 1/1
-      # student case, 13/13 case-checker self-tests, 3/3 invariant-checker
+      # student case, 13/13 case-checker self-tests, 4/4 invariant-checker
       # self-tests, 5/5 invariant checks, and exit 0.
       - name: Run the published checks with the solution overlaid
         run: |
@@ -387,7 +387,7 @@ jobs:
       # verify.sh copies the starter to a temporary directory. It overlays
       # reference/src/*.c, runs the starter's own check.sh, runs the student
       # example, then runs both self-test files. Expect 40/40 cases, 1/1
-      # student case, 13/13 case-checker self-tests, 3/3 invariant-checker
+      # student case, 13/13 case-checker self-tests, 4/4 invariant-checker
       # self-tests, 5/5 invariant checks, and exit 0.
       - name: Run the published checks with the solution overlaid
         run: |
