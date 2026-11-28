@@ -42,5 +42,40 @@ if old2 not in text:
     raise SystemExit("diagnostic patch point 2 not found")
 text = text.replace(old2, new2, 1)
 
+old3 = (
+    '    except subprocess.TimeoutExpired:\n'
+    '        timed_out = True\n'
+    '        kill_tree(process)\n'
+)
+new3 = (
+    '    except subprocess.TimeoutExpired:\n'
+    '        timed_out = True\n'
+    '        try:\n'
+    '            probe = subprocess.run(["sample", str(process.pid), "1"],\n'
+    '                                   capture_output=True, text=True, timeout=30)\n'
+    '            probe_out = probe.stdout + probe.stderr\n'
+    '        except (OSError, subprocess.SubprocessError):\n'
+    '            probe_out = "sample failed"\n'
+    '        kill_tree(process)\n'
+)
+if old3 not in text:
+    raise SystemExit("diagnostic patch point 3 not found")
+text = text.replace(old3, new3, 1)
+
+old4 = (
+    '    if timed_out:\n'
+    '        return stdout, stderr + (f"\\nTIMEOUT: the run took more than "\n'
+    '                                 f"{TIMEOUT_SECONDS}s.\\n"), -1, survivors\n'
+)
+new4 = (
+    '    if timed_out:\n'
+    '        return stdout, stderr + probe_out + (\n'
+    '            f"\\nTIMEOUT: the run took more than "\n'
+    '            f"{TIMEOUT_SECONDS}s.\\n"), -1, survivors\n'
+)
+if old4 not in text:
+    raise SystemExit("diagnostic patch point 4 not found")
+text = text.replace(old4, new4, 1)
+
 open(path, "w", encoding="utf-8").write(text)
 print("diagnostics added")

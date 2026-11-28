@@ -18,13 +18,14 @@ on:
         default: '100'
         type: string
       mode:
-        description: 'corpus: tools/check_cases.py cases; verify: verify.sh'
+        description: 'corpus: tools/check_cases.py cases; verify: verify.sh; single: stress a few cases'
         required: false
         default: 'corpus'
         type: choice
         options:
           - corpus
           - verify
+          - single
 
 permissions:
   contents: read
@@ -86,6 +87,7 @@ jobs:
         shell: bash
 
       - name: Loop the corpus or verify.sh
+        if: inputs.mode != 'single'
         env:
           ITERATIONS: ${{ inputs.iterations }}
           MODE: ${{ inputs.mode }}
@@ -122,6 +124,21 @@ jobs:
           } | tee "$logs/summary.txt"
         shell: bash
 
+      - name: Run a few cases many times
+        if: inputs.mode == 'single'
+        run: |
+          status=0
+          {
+            python3 staging/.github/scripts/c125-ps1mac-stress.py \
+              "$RUNNER_TEMP/work" cases/worked/stcf.work 1500 || status=1
+            python3 staging/.github/scripts/c125-ps1mac-stress.py \
+              "$RUNNER_TEMP/work" cases/normal/fifo_three.work 1500 || status=1
+            python3 staging/.github/scripts/c125-ps1mac-stress.py \
+              "$RUNNER_TEMP/work" cases/normal/max_workers.work 500 || status=1
+          } 2>&1 | tee "$RUNNER_TEMP/logs/single.log"
+          exit "$status"
+        shell: bash
+
       - name: Extract first failing blocks
         if: always()
         run: |
@@ -130,10 +147,10 @@ jobs:
           : > "$summary"
           for log in "$logs"/corpus-*.log "$logs"/verify-*.log "$logs"/build.log; do
             [ -f "$log" ] || continue
-            if grep -qE '^\[FAIL\]|^the two runs|^the checker killed|^Some checks' "$log"; then
+            if grep -qE '^\[FAIL\]|^iteration [0-9]+:|^the two runs|^the checker killed|^Some checks' "$log"; then
               {
                 echo "=== $(basename "$log") ==="
-                awk '/^\[FAIL\]/{show=25} show>0{print; show--}' "$log"
+                awk '/^\[FAIL\]/{show=25} /^iteration [0-9]+: /{show=25} show>0{print; show--}' "$log"
                 grep -nE '^the two runs|^the checker killed|^Some checks|^verify\.sh:' "$log" || true
               } >> "$summary"
             fi
