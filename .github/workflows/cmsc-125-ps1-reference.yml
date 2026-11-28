@@ -64,13 +64,29 @@ jobs:
 
       # verify.sh copies the starter to a temporary directory. It overlays
       # reference/src/*.c and runs the starter's own check.sh, which also runs
-      # the four invariant checks. Expect 58/58 cases and exit 0. The
+      # the five invariant checks. Expect 58/58 cases and exit 0. The
       # fork-failure check needs LD_PRELOAD, so it reports a skip where the
       # loader ignores it.
       - name: Run the published checks with the solution overlaid
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           bash "materials/CMSC 125/Lecture/ps1/reference/verify.sh"
+        shell: bash
+
+      # Each planted defect must fail the published check. A patch that
+      # applies but passes the check is a defect that the check cannot see.
+      - name: Run the planted defects on the reference
+        run: |
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          failed=0
+          for patch in "materials/CMSC 125/Lecture/ps1/reference/defective/"*.patch; do
+            name=$(basename "$patch" .patch)
+            if ! bash "materials/CMSC 125/Lecture/ps1/reference/defect.sh" "$name"; then
+              echo "defect.sh: the variant '$name' was not caught."
+              failed=1
+            fi
+          done
+          exit "$failed"
         shell: bash
 
       - name: Report a failure
@@ -332,7 +348,7 @@ jobs:
         shell: bash
 
       # The macOS setup section prints xcode-select --install and
-      # python3 --version (cmsc-125-ps1.md:839, :881), and it installs
+      # python3 --version (cmsc-125-ps1.md:840, :882), and it installs
       # Python with Homebrew only when the version is older than 3.9. The
       # installer is interactive, so the step checks its result instead: a
       # compiler, make, and the Python floor the manual names. A runner
@@ -360,7 +376,7 @@ jobs:
 
       # verify.sh copies the starter to a temporary directory. It overlays
       # reference/src/*.c and runs the starter's own check.sh, which also runs
-      # the four invariant checks. Expect 58/58 cases and exit 0. The
+      # the five invariant checks. Expect 58/58 cases and exit 0. The
       # fork-failure check needs LD_PRELOAD, so it reports a skip where the
       # loader ignores it.
       - name: Run the published checks with the solution overlaid
