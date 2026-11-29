@@ -68,7 +68,7 @@ jobs:
       - name: Install the Ubuntu toolchain
         run: |
           sudo apt update
-          sudo apt install -y clang llvm lld qemu-system-misc python3
+          sudo apt install -y clang llvm lld qemu-system-misc python3 make
 
       - name: Print the tool versions
         run: |
