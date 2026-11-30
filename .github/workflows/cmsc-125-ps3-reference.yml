@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the materials repository
+        timeout-minutes: 20
         uses: actions/checkout@v7
         with:
           repository: WhiteLicorice/Ren-s-Materials
@@ -49,6 +50,7 @@ jobs:
       # The starter is a submodule. Fetch only that one, because the
       # repository holds other submodules this run doesn't need.
       - name: Fetch the starter submodule
+        timeout-minutes: 20
         run: git -C materials submodule update --init -- "CMSC 125/Lecture/ps3/starter"
         shell: bash
 
@@ -76,6 +78,7 @@ jobs:
   # semaphores.
 
       - name: Report a failure
+        timeout-minutes: 20
         if: always()
         continue-on-error: true
         shell: bash
@@ -174,6 +177,7 @@ jobs:
 
     steps:
       - name: Check out the materials repository
+        timeout-minutes: 20
         uses: actions/checkout@v7
         with:
           repository: WhiteLicorice/Ren-s-Materials
@@ -185,6 +189,7 @@ jobs:
           submodules: false
 
       - name: Fetch the starter submodule
+        timeout-minutes: 20
         shell: bash
         run: git -C materials submodule update --init -- "CMSC 125/Lecture/ps3/starter"
 
@@ -193,6 +198,7 @@ jobs:
       # now installs 26.04. This job therefore asks for `Ubuntu-24.04` by
       # name.
       - name: Install Ubuntu under WSL2
+        timeout-minutes: 20
         run: |
           wsl --install --no-distribution
           wsl --update
@@ -204,8 +210,9 @@ jobs:
           if ($kernel -notmatch 'WSL2') { throw "Ubuntu did not start at version 2: $kernel" }
 
       - name: Install the toolchain inside Ubuntu
+        timeout-minutes: 20
         run: |
-          wsl -d Ubuntu-24.04 -- bash -lc 'sudo apt-get update && sudo apt-get install -y build-essential python3 make'
+          wsl -d Ubuntu-24.04 -- bash -lc 'sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 update && sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 install -y build-essential python3 make'
           wsl -d Ubuntu-24.04 -- bash -lc 'cc --version | head -1; make --version | head -1; python3 --version'
 
       - name: Run the published checks with the solution overlaid
@@ -225,6 +232,7 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Report a failure
+        timeout-minutes: 20
         if: always()
         continue-on-error: true
         shell: bash
@@ -317,6 +325,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Check out the materials repository
+        timeout-minutes: 20
         uses: actions/checkout@v7
         with:
           repository: WhiteLicorice/Ren-s-Materials
@@ -330,6 +339,7 @@ jobs:
       # The starter is a submodule. Fetch only that one, because the
       # repository holds other submodules this run doesn't need.
       - name: Fetch the starter submodule
+        timeout-minutes: 20
         run: git -C materials submodule update --init -- "CMSC 125/Lecture/ps3/starter"
         shell: bash
 
@@ -396,6 +406,7 @@ jobs:
         shell: bash
 
       - name: Report a failure
+        timeout-minutes: 20
         if: always()
         continue-on-error: true
         shell: bash
@@ -492,6 +503,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Close the issue when every job passed
+        timeout-minutes: 20
         continue-on-error: true
         shell: bash
         env:
