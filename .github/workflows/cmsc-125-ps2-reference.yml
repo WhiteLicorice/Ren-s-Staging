@@ -71,6 +71,23 @@ jobs:
           bash "materials/CMSC 125/Lecture/ps2/reference/verify.sh"
         shell: bash
 
+      # Each planted defect must fail the published check. A patch that
+      # applies but passes the check is a defect that the check cannot see.
+      - name: Run the planted defects on the reference
+        timeout-minutes: 20
+        run: |
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          failed=0
+          for patch in "materials/CMSC 125/Lecture/ps2/reference/defective/"*.patch; do
+            name=$(basename "$patch" .patch)
+            if ! bash "materials/CMSC 125/Lecture/ps2/reference/defect.sh" "$name"; then
+              echo "defect.sh: the variant '$name' was not caught."
+              failed=1
+            fi
+          done
+          exit "$failed"
+        shell: bash
+
       - name: Report a failure
         timeout-minutes: 20
         if: always()
@@ -91,7 +108,7 @@ jobs:
           # The public log prints the case names and the pass or fail results.
           # The full output stays in the file and goes to the private issue.
           if [ -f "$full" ]; then
-            grep -E '^\[(PASS|FAIL)\]|^[0-9]+/[0-9]+ |^result: |^KTEST VERDICT |^  (ok|fail|warn) |^checks: |^(PASS|FAIL) |^All published checks passed|^verify\.sh: |^self-tests: pass|^shared files: in sync|^no QEMU process is left|^starter .* ok|^exported |^verify: PASS|^Lab [0-9] count|^All Lab [0-9] checks passed|^Group Lab|^[0-9]+ of [0-9]+ steps complete|^Some checks in cases failed|^the reference state imported|^CMSC197_' "$full" || true
+            grep -E '^\[(PASS|FAIL)\]|^[0-9]+/[0-9]+ |^result: |^KTEST VERDICT |^  (ok|fail|warn) |^checks: |^(PASS|FAIL) |^All published checks passed|^verify\.sh: |^self-tests: pass|^shared files: in sync|^no QEMU process is left|^starter .* ok|^exported |^verify: PASS|^Lab [0-9] count|^All Lab [0-9] checks passed|^Group Lab|^[0-9]+ of [0-9]+ steps complete|^Some checks in cases failed|^the reference state imported|^CMSC197_|^defect\.sh: ' "$full" || true
           fi
 
           if [ -z "${GH_TOKEN:-}" ]; then
