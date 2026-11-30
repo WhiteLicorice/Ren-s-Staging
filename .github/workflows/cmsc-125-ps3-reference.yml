@@ -81,11 +81,6 @@ jobs:
           bash "materials/CMSC 125/Lecture/ps3/reference/defect.sh"
         shell: bash
 
-  # The macOS route from the manual. It runs in the same dispatch as the
-  # Ubuntu job, so one dispatch proves both native routes. The semaphore
-  # module uses named semaphores because macOS does not support unnamed
-  # semaphores.
-
       - name: Report a failure
         timeout-minutes: 20
         if: always()
@@ -324,7 +319,9 @@ jobs:
               --comment "Duplicate of #$keep for the same run." || true
           fi
   # The macOS route from the manual. It runs in the same dispatch as the
-  # Ubuntu job, so one dispatch proves both native routes.
+  # Ubuntu job, so one dispatch proves both native routes. The semaphore
+  # module uses named semaphores because macOS does not support unnamed
+  # semaphores.
 
   reference-macos:
     runs-on: macos-latest
