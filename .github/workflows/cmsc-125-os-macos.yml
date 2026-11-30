@@ -40,6 +40,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Check out the materials repository
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           repository: WhiteLicorice/Ren-s-Materials
@@ -54,9 +55,11 @@ jobs:
       # a plain folder in the materials repository, so the checkout already
       # holds it.
       - name: Fetch the starter submodule
+        timeout-minutes: 10
         run: git -C materials submodule update --init -- "CMSC 125/Laboratory/os-starter"
 
       - name: Install the toolchain
+        timeout-minutes: 20
         run: |
           brew install llvm lld qemu
           echo "BREW_PREFIX=$(brew --prefix)" >> "$GITHUB_ENV"
@@ -116,14 +119,15 @@ jobs:
           ./runtime | grep -q 'the compiler runs'
 
       - name: Check the bootcamp ISO URLs and published checksums
+        timeout-minutes: 20
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           arm=https://cdimage.ubuntu.com/ubuntu/releases/24.04/release/ubuntu-24.04.5-live-server-arm64.iso
           intel=https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso
-          curl --fail --location --head "$arm"
-          curl --fail --location --head "$intel"
-          curl --fail --location https://cdimage.ubuntu.com/ubuntu/releases/24.04/release/SHA256SUMS -o /tmp/ubuntu-arm-SHA256SUMS
-          curl --fail --location https://releases.ubuntu.com/24.04/SHA256SUMS -o /tmp/ubuntu-amd64-SHA256SUMS
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 600 --head "$arm"
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 600 --head "$intel"
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 600 https://cdimage.ubuntu.com/ubuntu/releases/24.04/release/SHA256SUMS -o /tmp/ubuntu-arm-SHA256SUMS
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 600 https://releases.ubuntu.com/24.04/SHA256SUMS -o /tmp/ubuntu-amd64-SHA256SUMS
           grep -F 'f12484464c7d4d73e2167e0a7dbda1e669f8fae9bcf778dc0944937034b320cb *ubuntu-24.04.5-live-server-arm64.iso' /tmp/ubuntu-arm-SHA256SUMS
           grep -F '97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8 *ubuntu-24.04.5-live-server-amd64.iso' /tmp/ubuntu-amd64-SHA256SUMS
 
@@ -378,6 +382,7 @@ jobs:
           echo "no QEMU process is left"
 
       - name: Report the result
+        timeout-minutes: 10
         if: always()
         continue-on-error: true
         shell: bash
