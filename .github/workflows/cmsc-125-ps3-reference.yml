@@ -97,7 +97,6 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TESTED_REF: ${{ inputs.ref || 'master' }}
           JOB_NAME: ${{ github.job }}
-          MATRIX_ENTRY: ${{ toJSON(matrix) }}
           JOB_STATUS: ${{ job.status }}
         run: |
           set -euo pipefail
@@ -131,7 +130,6 @@ jobs:
             printf 'Run: %s\n' "$RUN_URL"
             printf 'Tested ref: %s\n' "$TESTED_REF"
             printf 'Job: %s\n' "$JOB_NAME"
-            printf 'Matrix: %s\n' "$MATRIX_ENTRY"
             printf '\n'
           } > "$body"
           budget=$(( 60000 - $(wc -c < "$body") ))
@@ -251,7 +249,6 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TESTED_REF: ${{ inputs.ref || 'master' }}
           JOB_NAME: ${{ github.job }}
-          MATRIX_ENTRY: ${{ toJSON(matrix) }}
           JOB_STATUS: ${{ job.status }}
         run: |
           set -euo pipefail
@@ -285,7 +282,6 @@ jobs:
             printf 'Run: %s\n' "$RUN_URL"
             printf 'Tested ref: %s\n' "$TESTED_REF"
             printf 'Job: %s\n' "$JOB_NAME"
-            printf 'Matrix: %s\n' "$MATRIX_ENTRY"
             printf '\n'
           } > "$body"
           budget=$(( 60000 - $(wc -c < "$body") ))
@@ -425,7 +421,6 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TESTED_REF: ${{ inputs.ref || 'master' }}
           JOB_NAME: ${{ github.job }}
-          MATRIX_ENTRY: ${{ toJSON(matrix) }}
           JOB_STATUS: ${{ job.status }}
         run: |
           set -euo pipefail
@@ -459,7 +454,6 @@ jobs:
             printf 'Run: %s\n' "$RUN_URL"
             printf 'Tested ref: %s\n' "$TESTED_REF"
             printf 'Job: %s\n' "$JOB_NAME"
-            printf 'Matrix: %s\n' "$MATRIX_ENTRY"
             printf '\n'
           } > "$body"
           budget=$(( 60000 - $(wc -c < "$body") ))
