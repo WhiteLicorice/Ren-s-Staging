@@ -55,6 +55,7 @@ jobs:
 
     steps:
       - name: Check out the materials repository
+        timeout-minutes: 20
         uses: actions/checkout@v7
         with:
           repository: WhiteLicorice/Ren-s-Materials
@@ -81,15 +82,20 @@ jobs:
           test -d "$lab/manifests"
 
       # The install line is the one the b1 manual prints for Ubuntu, in Part 5.
+      # The apt and curl limits end a stalled download. Zig goes to a file first,
+      # because a curl retry cannot take back bytes that it wrote to a pipe.
       - name: Install the toolchain the manual prints for Ubuntu
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          sudo apt-get update
-          sudo apt-get install -y clang llvm lld qemu-system-riscv32 qemu-user \
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 install -y \
+            clang llvm lld qemu-system-riscv32 qemu-user \
             gdb-multiarch jq curl make unzip poppler-utils
-          curl -L "https://ziglang.org/download/${ZIG_VERSION}/zig-$(uname -m)-linux-${ZIG_VERSION}.tar.xz" \
-            | sudo tar -xJ -C /opt
+          curl --fail --retry 3 --connect-timeout 30 --max-time 600 -L -o "$RUNNER_TEMP/zig.tar.xz" \
+            "https://ziglang.org/download/${ZIG_VERSION}/zig-$(uname -m)-linux-${ZIG_VERSION}.tar.xz"
+          sudo tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C /opt
           sudo ln -sf "/opt/zig-$(uname -m)-linux-${ZIG_VERSION}/zig" /usr/local/bin/zig
 
       - name: Report the tool versions
@@ -131,6 +137,7 @@ jobs:
       # Both jobs run this one step.
       - &report-failure
         name: Report a failure
+        timeout-minutes: 20
         if: always()
         continue-on-error: true
         shell: bash
@@ -231,6 +238,7 @@ jobs:
 
     steps:
       - name: Check out the materials repository
+        timeout-minutes: 20
         uses: actions/checkout@v7
         with:
           repository: WhiteLicorice/Ren-s-Materials
@@ -245,6 +253,7 @@ jobs:
       # 24.04. This job pins the same release so its packages and versions
       # match the manual.
       - name: Install Ubuntu under WSL2
+        timeout-minutes: 20
         run: |
           wsl --install --no-distribution
           wsl --update
@@ -259,15 +268,18 @@ jobs:
       # Part 5. poppler-utils is added because one release check reads the psABI
       # PDF.
       - name: Install the toolchain the manual prints for Ubuntu
+        timeout-minutes: 20
         env:
           WSL_SCRIPT: |
             set -euo pipefail
             exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-            sudo apt-get update
-            sudo apt-get install -y clang llvm lld qemu-system-riscv32 qemu-user \
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 update
+            sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 install -y \
+              clang llvm lld qemu-system-riscv32 qemu-user \
               gdb-multiarch jq curl make unzip poppler-utils
-            curl -L "https://ziglang.org/download/${ZIG_VERSION}/zig-$(uname -m)-linux-${ZIG_VERSION}.tar.xz" \
-              | sudo tar -xJ -C /opt
+            curl --fail --retry 3 --connect-timeout 30 --max-time 600 -L -o "$RUNNER_TEMP/zig.tar.xz" \
+              "https://ziglang.org/download/${ZIG_VERSION}/zig-$(uname -m)-linux-${ZIG_VERSION}.tar.xz"
+            sudo tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C /opt
             sudo ln -sf "/opt/zig-$(uname -m)-linux-${ZIG_VERSION}/zig" /usr/local/bin/zig
             cat /etc/os-release
             zig version
@@ -322,6 +334,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Close the issue when every job passed
+        timeout-minutes: 20
         continue-on-error: true
         shell: bash
         env:
