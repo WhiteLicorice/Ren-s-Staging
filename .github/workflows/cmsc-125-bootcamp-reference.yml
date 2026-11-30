@@ -237,6 +237,38 @@ jobs:
       ZIG_VERSION: 0.16.0
 
     steps:
+      # A step timeout does not end a hung wsl.exe on the hosted Windows runner.
+      # Run 46493541588 stayed in the install step far past its 20-minute limit.
+      # Invoke-Wsl gives each wsl.exe call its own limit and stops the process
+      # tree. Each limit is at least twice the longest recent green duration.
+      - name: Write the WSL helper
+        run: |
+          Set-Content -LiteralPath "$env:RUNNER_TEMP/invoke-wsl.ps1" -Value @'
+          function Invoke-Wsl {
+              param([int]$Seconds, [string[]]$Arguments, [switch]$Capture, [switch]$RetryOnTimeout)
+              # Start-Process joins the arguments with spaces, so quote them here.
+              $line = $Arguments.ForEach({
+                  if ($_ -notmatch '[\s"]') { $_ }
+                  else { '"' + ($_ -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }
+              }) -join ' '
+              $start = @{ FilePath = 'wsl.exe'; ArgumentList = $line; NoNewWindow = $true; PassThru = $true }
+              if ($Capture) { $start.RedirectStandardOutput = "$env:RUNNER_TEMP/wsl-output.txt" }
+              $tries = if ($RetryOnTimeout) { 2 } else { 1 }
+              foreach ($try in 1..$tries) {
+                  $process = Start-Process @start
+                  $null = $process.Handle  # Without this line, ExitCode can stay empty.
+                  if ($process.WaitForExit($Seconds * 1000)) {
+                      if ($process.ExitCode -ne 0) { throw "exit $($process.ExitCode): wsl $line" }
+                      if ($Capture) { return [string](Get-Content -LiteralPath $start.RedirectStandardOutput -Raw) }
+                      return
+                  }
+                  $process.Kill($true)
+                  if ($try -lt $tries) { Write-Warning "timed out after $Seconds s: wsl $line. Trying once more." }
+              }
+              throw "timed out after $Seconds s: wsl $line"
+          }
+          '@
+
       - name: Check out the materials repository
         timeout-minutes: 20
         uses: actions/checkout@v7
@@ -255,12 +287,13 @@ jobs:
       - name: Install Ubuntu under WSL2
         timeout-minutes: 20
         run: |
-          wsl --install --no-distribution
-          wsl --update
-          wsl --install -d Ubuntu-24.04 --no-launch
-          wsl --set-default-version 2
-          wsl -d Ubuntu-24.04 -- bash -lc 'uname -a'
-          $kernel = (wsl -d Ubuntu-24.04 -- bash -lc 'uname -r').Trim()
+          . "$env:RUNNER_TEMP/invoke-wsl.ps1"
+          Invoke-Wsl 300 '--install', '--no-distribution' -RetryOnTimeout
+          Invoke-Wsl 300 '--update' -RetryOnTimeout
+          Invoke-Wsl 300 '--install', '-d', 'Ubuntu-24.04', '--no-launch' -RetryOnTimeout
+          Invoke-Wsl 120 '--set-default-version', '2'
+          Invoke-Wsl 120 '-d', 'Ubuntu-24.04', '--', 'bash', '-lc', 'uname -a'
+          $kernel = (Invoke-Wsl 120 '-d', 'Ubuntu-24.04', '--', 'bash', '-lc', 'uname -r' -Capture).Trim()
           Write-Output "kernel: $kernel"
           if ($kernel -notmatch 'WSL2') { throw "Ubuntu did not start at version 2: $kernel" }
 
@@ -270,6 +303,7 @@ jobs:
       - name: Install the toolchain the manual prints for Ubuntu
         timeout-minutes: 20
         env:
+          WSL_SECONDS: 900
           WSL_SCRIPT: |
             set -euo pipefail
             exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
@@ -295,17 +329,19 @@ jobs:
             test "$(zig version)" = "${ZIG_VERSION}"
         run: &wsl-run |
           # The step writes WSL_SCRIPT to a file and runs it with Bash in Ubuntu.
+          # WSL_SECONDS is the time limit of that run.
+          . "$env:RUNNER_TEMP/invoke-wsl.ps1"
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($env:WSL_SCRIPT -replace "`r`n", "`n"))
           # wsl.exe drops the backslashes from a Windows path, so wslpath gets
           # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp' ZIG_VERSION='$env:ZIG_VERSION'; cd '$posixWorkspace'; bash '$posixScript'"
-          exit $LASTEXITCODE
+          $posixScript = (Invoke-Wsl 60 '-d', 'Ubuntu-24.04', '--', 'wslpath', '-a', ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/') -Capture).Trim()
+          $posixWorkspace = (Invoke-Wsl 60 '-d', 'Ubuntu-24.04', '--', 'wslpath', '-a', ("$env:GITHUB_WORKSPACE" -replace '\\', '/') -Capture).Trim()
+          $posixTemp = (Invoke-Wsl 60 '-d', 'Ubuntu-24.04', '--', 'wslpath', '-a', ("$env:RUNNER_TEMP" -replace '\\', '/') -Capture).Trim()
+          Invoke-Wsl $env:WSL_SECONDS '-d', 'Ubuntu-24.04', '--', 'bash', '-lc', "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp' ZIG_VERSION='$env:ZIG_VERSION'; cd '$posixWorkspace'; bash '$posixScript'"
 
       - name: Build the bundles and check them against their manifests
         env:
+          WSL_SECONDS: 120
           WSL_SCRIPT: |
             set -euo pipefail
             exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
@@ -315,6 +351,7 @@ jobs:
 
       - name: Run every block's checker from its generated bundle
         env:
+          WSL_SECONDS: 900
           WSL_SCRIPT: |
             set -euo pipefail
             exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
