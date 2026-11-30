@@ -48,6 +48,22 @@ jobs:
         shell: pwsh
 
     steps:
+      # Each bash step below runs in Ubuntu through this file. The file saves the
+      # step's bash text, runs it in the distribution, and returns its exit code.
+      - name: Write the WSL step runner
+        run: |
+          Set-Content -LiteralPath "$env:RUNNER_TEMP/wsl-step.ps1" -Value @'
+          param([string]$Body)
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($Body -replace "`r`n", "`n"))
+          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
+          # a forward-slash path instead.
+          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
+          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
+          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
+          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
+          exit $LASTEXITCODE
+          '@
+
       - name: Check out the materials repository
         timeout-minutes: 10
         uses: actions/checkout@v7
@@ -96,7 +112,7 @@ jobs:
 
       - name: Print the tool versions
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           # The macOS suite prints sw_vers here. The Linux counterpart is the
           # release file, which names the Ubuntu version this route claims.
           cat /etc/os-release
@@ -109,18 +125,10 @@ jobs:
           command -v qemu-system-riscv32; qemu-system-riscv32 --version
           command -v python3; python3 --version
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: The Lab 1 companion's compiler command works
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 1 companion prints one compile command, with clang on
@@ -156,19 +164,11 @@ jobs:
           clang -std=c11 runtime.c -o runtime
           ./runtime | grep -q 'the compiler runs'
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Check the bootcamp ISO URLs and published checksums
         timeout-minutes: 20
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           arm=https://cdimage.ubuntu.com/ubuntu/releases/24.04/release/ubuntu-24.04.5-live-server-arm64.iso
           intel=https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso
@@ -179,35 +179,19 @@ jobs:
           grep -F 'f12484464c7d4d73e2167e0a7dbda1e669f8fae9bcf778dc0944937034b320cb *ubuntu-24.04.5-live-server-arm64.iso' /tmp/ubuntu-arm-SHA256SUMS
           grep -F '97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8 *ubuntu-24.04.5-live-server-amd64.iso' /tmp/ubuntu-amd64-SHA256SUMS
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Starter builds
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 1 manual prints make and make run (cmsc-125-lab1.md:187-188).
           make
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Starter boots and prints its banner
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           log=build/banner.log
@@ -229,18 +213,10 @@ jobs:
           grep -q 'CMSC 125 operating system starter' "$log"
           grep -q 'build id' "$log"
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Starter controller self-tests pass
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           set +e
@@ -251,18 +227,10 @@ jobs:
           [ "$rc" -eq 0 ]
           printf '%s\n' "$out" | grep -q 'self-tests: pass (40 checks)'
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Starter stage 1 case fails to build as expected
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 1 manual prints this command and its exit code
@@ -275,68 +243,36 @@ jobs:
           [ "$rc" -eq 2 ]
           printf '%s\n' "$out" | grep -q 'KTEST VERDICT case=stage1_process result=fail reason=build-failed'
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Reference passes stage 1
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           make test STAGE=1
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Reference passes stage 2
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 2 manual prints this command (cmsc-125-lab2.md:265).
           make test STAGE=2
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Reference passes stage 3
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 3 manual prints this command (cmsc-125-lab3.md:276).
           make test STAGE=3
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: The test disk image is large enough for both file slots
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The kernel reads and writes DISK_MAX_SIZE bytes: FILES_MAX slots of
@@ -368,18 +304,10 @@ jobs:
 
           [ "$size" -ge "$need" ]
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: The Lab 4 disk image is 10,240 bytes
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 4 manual prints make disk and its macOS form
@@ -389,18 +317,10 @@ jobs:
           echo "build/disk.tar is $size bytes"
           [ "$size" -eq 10240 ]
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: The Lab 1 case command passes
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 1 manual prints this command at cmsc-125-lab1.md:390. The
@@ -428,18 +348,10 @@ jobs:
           [ "$rc" -eq 0 ]
           printf '%s\n' "$out" | grep -q 'result: pass (1 cases)'
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: The Lab 2 case command passes
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 2 manual prints this command at cmsc-125-lab2.md:426 and
@@ -466,18 +378,10 @@ jobs:
           [ "$rc" -eq 0 ]
           printf '%s\n' "$out" | grep -q 'result: pass (1 cases)'
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: The Lab 3 case command passes
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 3 manual prints this command at cmsc-125-lab3.md:495-496
@@ -490,18 +394,10 @@ jobs:
           [ "$rc" -eq 0 ]
           printf '%s\n' "$out" | grep -q 'result: pass (1 cases)'
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: The Lab 4 case command passes
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 4 manual prints this command at cmsc-125-lab4.md:687-688 and
@@ -514,31 +410,15 @@ jobs:
           [ "$rc" -eq 0 ]
           printf '%s\n' "$out" | grep -q 'result: pass (1 cases)'
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Reference passes stage 4
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 4 manual prints this command (cmsc-125-lab4.md:437).
           make test STAGE=4
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       # The controller's verdict is the gate result. It checks the completion
       # record and the idle end state, which a bare KTEST END line does not.
@@ -547,21 +427,13 @@ jobs:
       - name: Show the stage 4 verdicts
         if: always()
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           grep -h '^KTEST VERDICT case=stage4_' "$RUNNER_TEMP/full-output.txt" 2>/dev/null || true
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Reference controller self-tests pass
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 4 manual prints this command and its 48-check count
@@ -574,18 +446,10 @@ jobs:
           [ "$rc" -eq 0 ]
           printf '%s\n' "$out" | grep -q 'self-tests: pass (48 checks)'
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Shared files are in sync
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           set +e
           out="$(bash "materials/CMSC 125/Laboratory/os-reference/verify-sync.sh" 2>&1)"
@@ -595,19 +459,11 @@ jobs:
           [ "$rc" -eq 0 ]
           printf '%s\n' "$out" | grep -q 'shared files: in sync'
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: No QEMU process is left
         if: always()
         run: |
-          $script = @'
+          & "$env:RUNNER_TEMP/wsl-step.ps1" @'
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           if pgrep -l qemu; then
             echo "a QEMU process is still running" >&2
@@ -615,14 +471,6 @@ jobs:
           fi
           echo "no QEMU process is left"
           '@
-          [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
-          # wsl.exe drops the backslashes from a Windows path, so wslpath gets
-          # a forward-slash path instead.
-          $posixScript = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP/step.sh" -replace '\\', '/')).Trim()
-          $posixWorkspace = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:GITHUB_WORKSPACE" -replace '\\', '/')).Trim()
-          $posixTemp = (wsl -d Ubuntu-24.04 -- wslpath -a ("$env:RUNNER_TEMP" -replace '\\', '/')).Trim()
-          wsl -d Ubuntu-24.04 -- bash -lc "export GITHUB_WORKSPACE='$posixWorkspace' RUNNER_TEMP='$posixTemp'; cd '$posixWorkspace'; bash -e -o pipefail '$posixScript'"
-          exit $LASTEXITCODE
 
       - name: Report the result
         timeout-minutes: 10
@@ -636,7 +484,6 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           TESTED_REF: ${{ inputs.ref || 'master' }}
           JOB_NAME: ${{ github.job }}
-          MATRIX_ENTRY: ${{ toJSON(matrix) }}
           JOB_STATUS: ${{ job.status }}
         run: |
           set -euo pipefail
@@ -665,7 +512,6 @@ jobs:
             printf 'Run: %s\n' "$RUN_URL"
             printf 'Tested ref: %s\n' "$TESTED_REF"
             printf 'Job: %s\n' "$JOB_NAME"
-            printf 'Matrix: %s\n' "$MATRIX_ENTRY"
             printf '\n'
           } > "$body"
           budget=$(( 60000 - $(wc -c < "$body") ))
