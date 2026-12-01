@@ -98,7 +98,7 @@ jobs:
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           python3 "$GATES"/outputs.py --fork "$PWD/fork" --work "$RUNNER_TEMP/work"
 
-      - name: Gate - counts (L3)
+      - name: Gate - counts and student files (L3)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           set -euo pipefail
@@ -125,6 +125,13 @@ jobs:
           set -euo pipefail
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           python3 "$GATES"/static.py routes --fork "$PWD/fork" --work "$RUNNER_TEMP/work"
+
+      - name: Gate - wording (STE)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py prose --fork "$PWD/fork" --work "$RUNNER_TEMP/work"
 
       - name: Gate - PDF freshness
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
