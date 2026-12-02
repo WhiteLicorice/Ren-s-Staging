@@ -2,7 +2,7 @@
 # instructor reference overlaid. It expects a clean pass.
 #
 # The starter repository has its own workflow, and that run is red on purpose:
-# the starter ships four unimplemented files, so it passes 8 of its 57 cases.
+# the starter ships four unimplemented files, so it passes 8 of its 59 cases.
 # That number says nothing about whether the assignment can be finished. This
 # workflow answers that question, and it lives here because this is the only
 # repository holding the solution.
@@ -64,7 +64,7 @@ jobs:
 
       # verify.sh copies the starter to a temporary directory. It overlays
       # reference/src/*.c, runs the starter's own check.sh, and then runs four
-      # private checks. Expect 57/57 cases and exit 0. The fork-failure check
+      # private checks. Expect 59/59 cases and exit 0. The fork-failure check
       # needs LD_PRELOAD, so it reports a skip where the loader ignores it.
       - name: Run the published checks with the solution overlaid
         run: |
@@ -162,8 +162,7 @@ jobs:
   # The manual's Windows route runs Ubuntu inside Windows Subsystem for Linux 2
   # and then runs every course command inside it. This job follows that route on
   # a hosted Windows runner. Probe run 44644114479 proved that WSL2 starts
-  # there, that `uname -r` reports the WSL2 kernel, and that `qemu-riscv32`
-  # installs and runs inside the distribution.
+  # there and that `uname -r` reports the WSL2 kernel.
   reference-windows:
     runs-on: windows-2025
     timeout-minutes: 60
@@ -187,10 +186,8 @@ jobs:
         shell: bash
         run: git -C materials submodule update --init -- "CMSC 125/Lecture/ps1/starter"
 
-      # The manual prints `wsl --install -d Ubuntu` and names Ubuntu 24.04. The
-      # `Ubuntu` name now installs 26.04, where the manual's apt line fails
-      # because `qemu-system-riscv32` has no installation candidate, so this job
-      # asks for `Ubuntu-24.04` by name.
+      # The manual prints `wsl --install -d Ubuntu-24.04`, so this job asks for
+      # `Ubuntu-24.04` by name.
       - name: Install Ubuntu under WSL2
         run: |
           wsl --install --no-distribution
@@ -332,8 +329,8 @@ jobs:
         run: git -C materials submodule update --init -- "CMSC 125/Lecture/ps1/starter"
         shell: bash
 
-      # The macOS setup section prints xcode-select --install and
-      # python3 --version (cmsc-125-ps1.md:522, :525-530), and it installs
+      # The macOS setup section (the "macOS" heading) prints xcode-select
+      # --install and python3 --version, and it installs
       # Python with Homebrew only when the version is older than 3.9. The
       # installer is interactive, so the step checks its result instead: a
       # compiler, make, and the Python floor the manual names. A runner
@@ -376,7 +373,7 @@ jobs:
 
       # verify.sh copies the starter to a temporary directory. It overlays
       # reference/src/*.c, runs the starter's own check.sh, and then runs four
-      # private checks. Expect 57/57 cases and exit 0. The fork-failure check
+      # private checks. Expect 59/59 cases and exit 0. The fork-failure check
       # needs LD_PRELOAD, so it reports a skip where the loader ignores it.
       - name: Run the published checks with the solution overlaid
         run: |
