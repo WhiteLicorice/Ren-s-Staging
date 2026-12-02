@@ -104,6 +104,13 @@ jobs:
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           python3 "$GATES"/static.py citations --work "$RUNNER_TEMP/work"
 
+      - name: Gate - Lab statements (L7)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py labs --work "$RUNNER_TEMP/work"
+
       - name: Gate - rubric to step (L6)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
@@ -290,6 +297,13 @@ jobs:
           set -euo pipefail
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           python3 "$GATES"/static.py citations --work "$RUNNER_TEMP/work"
+
+      - name: Gate - Lab statements (L7)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py labs --work "$RUNNER_TEMP/work"
 
       - name: Gate - rubric to step (L6)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
