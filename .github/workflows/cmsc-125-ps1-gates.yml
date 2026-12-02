@@ -117,9 +117,8 @@ jobs:
           python3 "$GATES"/static.py routes --work "$RUNNER_TEMP/work"
 
       # The PDF gate checks only that the PDF beside the manual reads as a
-      # PDF and carries the manual's title. The owner ruled on 2026-12-02
-      # that a PDF that lags its source is never a defect, so no word or
-      # page count is compared.
+      # PDF and carries the manual's title. No word or page count is
+      # compared, because a PDF that lags its source is never a defect.
       - name: Gate - PDF
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
