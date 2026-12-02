@@ -371,13 +371,13 @@ jobs:
           echo "== uname -s: $(uname -s)"
           make >/dev/null
           ./buffering > d1.out 2>&1 && echo "d1 redirect rc=0" || echo "d1 redirect rc=$?"
-          cat -A d1.out
+          od -c d1.out
           ./buffering flush > d2.out 2>&1 && echo "d2 flush rc=0" || echo "d2 flush rc=$?"
-          cat -A d2.out
+          od -c d2.out
           script -q /dev/null ./buffering > d3.out 2>&1 && echo "d3 bsd rc=0" || echo "d3 bsd rc=$?"
-          cat -A d3.out
+          od -c d3.out
           script -e -qc ./buffering /dev/null > d4.out 2>&1 && echo "d4 util-linux-form rc=0" || echo "d4 util-linux-form rc=$?"
-          cat -A d4.out
+          od -c d4.out
           rm -f d1.out d2.out d3.out d4.out
           make clean >/dev/null
           for folder in cpu-scheduling-metrics cpu-scheduling-round-robin cpu-scheduling-mlfq; do
