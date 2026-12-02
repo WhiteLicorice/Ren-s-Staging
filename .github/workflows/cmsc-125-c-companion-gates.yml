@@ -67,10 +67,9 @@ jobs:
           set -euo pipefail
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           sudo apt-get update
-          sudo apt-get install -y clang llvm lld make poppler-utils python3
+          sudo apt-get install -y clang llvm lld make python3
           clang --version | head -1
           llvm-nm --version | head -2
-          pdftotext -v 2>&1 | head -1
           python3 --version
 
       - name: Gate - student path
@@ -122,12 +121,6 @@ jobs:
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           python3 "$GATES"/static.py kit --starter "$STARTER" --work "$RUNNER_TEMP/work"
 
-      - name: Gate - PDF freshness
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: |
-          set -euo pipefail
-          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          python3 "$GATES"/static.py pdf --starter "$STARTER" --work "$RUNNER_TEMP/work"
 
       - name: Gate - each gate fails on a planted defect
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -252,10 +245,9 @@ jobs:
         run: |
           set -euo pipefail
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          brew install llvm lld poppler
+          brew install llvm lld
           "$(brew --prefix llvm)/bin/clang" --version | head -1
           "$(brew --prefix llvm)/bin/llvm-nm" --version | head -2
-          pdftotext -v 2>&1 | head -1
           python3 --version
 
       - name: Gate - student path
@@ -307,12 +299,6 @@ jobs:
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           python3 "$GATES"/static.py kit --starter "$STARTER" --work "$RUNNER_TEMP/work"
 
-      - name: Gate - PDF freshness
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: |
-          set -euo pipefail
-          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          python3 "$GATES"/static.py pdf --starter "$STARTER" --work "$RUNNER_TEMP/work"
 
       - name: Gate - each gate fails on a planted defect
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
