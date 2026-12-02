@@ -1,0 +1,479 @@
+# This workflow runs the mechanical gates of the CMSC 125 Problem Set 1
+# manual, "cmsc-125-ps1.md". The gates are in the materials repository, in
+# `CMSC 125/Lecture/ps1/reference/gates/`. Each gate reads the manual at the
+# tested ref. PROOF.md beside the manual maps each step to its gate.
+#
+# cmsc-125-ps1-reference.yml runs the public corpus with the instructor
+# reference overlaid. This workflow checks the manual against the kit, and
+# does not repeat that proof.
+#
+# Problem Set 1 needs Linux and macOS. The route table sends a Windows student
+# to WSL Ubuntu and a macOS student to a native Mac run. The Linux route runs
+# as a new user in a fresh ubuntu:24.04 container, so the manual has to
+# install every tool the student needs. The macOS route runs on a macos
+# runner, natively. The Windows host steps (wsl --install) are not gated; they
+# need a Windows host.
+#
+# The suite runs in the public repository WhiteLicorice/Ren-s-Staging, so it
+# spends no private Actions minutes. It checks out the private materials
+# repository with a read-only deploy key.
+name: cmsc-125-ps1-gates
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit or branch of WhiteLicorice/Ren-s-Materials to test'
+        required: false
+        default: master
+        type: string
+
+permissions:
+  contents: read
+
+# One run of this suite at a time. An older run ends before a newer one
+# starts, so an older run cannot close an issue that a newer run opened. A
+# second pending run replaces the older pending one.
+concurrency:
+  group: cmsc-125-ps1-gates
+  cancel-in-progress: false
+
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      GATES: materials/CMSC 125/Lecture/ps1/reference/gates
+
+    steps:
+      - name: Check out the materials repository
+        uses: actions/checkout@v7
+        with:
+          repository: WhiteLicorice/Ren-s-Materials
+          ssh-key: ${{ secrets.MATERIALS_DEPLOY_KEY }}
+          ref: ${{ inputs.ref || 'master' }}
+          path: materials
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+
+      # The starter is a submodule at the pin the manual names. Fetch only
+      # that one, because the repository holds other submodules this run
+      # doesn't need.
+      - name: Fetch the starter submodule
+        run: git -C materials submodule update --init -- "CMSC 125/Lecture/ps1/starter"
+        shell: bash
+
+      # These tools serve the gates that run on the runner. The student-path
+      # gate installs its own tools inside the container, from the manual.
+      - name: Install the gate tools
+        id: setup
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          printf 'materials %s\n' "$(git -C materials rev-parse HEAD)"
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          pdftotext -v 2>&1 | head -1
+          python3 --version
+
+      - name: Gate - student path, quoted outputs, kit, and their planted defects, on the Linux route
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          docker run --rm -v "$PWD/materials:/materials:ro" ubuntu:24.04 bash \
+            "/materials/CMSC 125/Lecture/ps1/reference/gates/fresh-ubuntu.sh" /materials linux
+
+      - name: Gate - counts (L3)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py counts --work "$RUNNER_TEMP/work"
+
+      - name: Gate - citations and cross-manual references (L5, L7)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py citations --work "$RUNNER_TEMP/work"
+
+      - name: Gate - rubric to step (L6)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py rubric --work "$RUNNER_TEMP/work"
+
+      - name: Gate - platform route (L2)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py routes --work "$RUNNER_TEMP/work"
+
+      # The PDF gate checks only that the PDF beside the manual reads as a
+      # PDF and carries the manual's title. The owner ruled on 2026-12-02
+      # that a PDF that lags its source is never a defect, so no word or
+      # page count is compared.
+      - name: Gate - PDF
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py pdf --work "$RUNNER_TEMP/work"
+
+      - name: Gate - each static gate fails on a planted defect
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/selftest.py --work "$RUNNER_TEMP/work"
+
+      - name: Report a failure
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.MATERIALS_ISSUES_TOKEN }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TESTED_REF: ${{ inputs.ref || 'master' }}
+          JOB_NAME: ${{ github.job }}
+          MATRIX_ENTRY: ${{ toJSON(matrix) }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          full="$RUNNER_TEMP/full-output.txt"
+
+          # The public log prints the case names and the pass or fail results.
+          # The full output stays in the file and goes to the private issue.
+          if [ -f "$full" ]; then
+            grep -E '^\[(PASS|FAIL)\]|^[0-9]+/[0-9]+ |^result: |^KTEST VERDICT |^  (ok|fail|warn) |^checks: |^(PASS|FAIL) |^All published checks passed|^verify\.sh: |^self-tests: pass|^shared files: in sync|^no QEMU process is left|^starter .* ok|^exported |^verify: PASS|^Lab [0-9] count|^All Lab [0-9] checks passed|^Group Lab|^[0-9]+ of [0-9]+ steps complete|^Some checks in cases failed|^the reference state imported|^CMSC197_' "$full" || true
+          fi
+
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "MATERIALS_ISSUES_TOKEN is empty. The issue report is skipped."
+            exit 0
+          fi
+
+          # Only a failure reports. The closing job at the end of this workflow
+          # closes the issue, and that job waits for every other job.
+          case "$JOB_STATUS" in
+            failure) ;;
+            *)
+              echo "Job status $JOB_STATUS. This job reports no failure."
+              exit 0
+              ;;
+          esac
+
+          repo=WhiteLicorice/Ren-s-Materials
+          title="CI: $WORKFLOW_NAME failed"
+          body="$RUNNER_TEMP/issue-body.txt"
+          {
+            printf 'Run: %s\n' "$RUN_URL"
+            printf 'Tested ref: %s\n' "$TESTED_REF"
+            printf 'Job: %s\n' "$JOB_NAME"
+            printf 'Matrix: %s\n' "$MATRIX_ENTRY"
+            printf '\n'
+          } > "$body"
+          budget=$(( 60000 - $(wc -c < "$body") ))
+          if [ -f "$full" ]; then
+            tail -c "$budget" "$full" >> "$body"
+          fi
+
+          numbers="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" \
+            --jq ".[] | select(.title == \"$title\") | .number")"
+          number="$(printf '%s\n' "$numbers" | sed -n '1p')"
+
+          if [ -n "$number" ]; then
+            gh issue comment "$number" -R "$repo" --body-file "$body"
+            # The closing job of a run that started after this one may have
+            # closed the issue between the lookup and the comment. A failure
+            # must leave the issue open.
+            state="$(gh api "repos/$repo/issues/$number" --jq '.state')"
+            if [ "$state" = "closed" ]; then
+              gh issue reopen "$number" -R "$repo"
+            fi
+            exit 0
+          fi
+
+          # Two jobs of one run can fail at the same moment. Both find no open
+          # issue and both create one, so the later one folds its report into
+          # the lowest-numbered issue and closes the issue it created.
+          created="$(gh issue create -R "$repo" --title "$title" --body-file "$body")"
+          created="${created##*/}"
+          keep="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" \
+            --jq ".[] | select(.title == \"$title\") | .number" | sort -n | sed -n '1p')"
+          if [ -n "$keep" ] && [ "$keep" != "$created" ]; then
+            gh issue comment "$keep" -R "$repo" --body-file "$body"
+            # A closing job may have closed the kept issue in the same
+            # moment. The failure must leave it open.
+            state="$(gh api "repos/$repo/issues/$keep" --jq '.state')"
+            if [ "$state" = "closed" ]; then
+              gh issue reopen "$keep" -R "$repo"
+            fi
+            gh issue close "$created" -R "$repo" \
+              --comment "Duplicate of #$keep for the same run." || true
+          fi
+
+  gates-macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      GATES: materials/CMSC 125/Lecture/ps1/reference/gates
+
+    steps:
+      - name: Check out the materials repository
+        uses: actions/checkout@v7
+        with:
+          repository: WhiteLicorice/Ren-s-Materials
+          ssh-key: ${{ secrets.MATERIALS_DEPLOY_KEY }}
+          ref: ${{ inputs.ref || 'master' }}
+          path: materials
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+
+      - name: Fetch the starter submodule
+        run: git -C materials submodule update --init -- "CMSC 125/Lecture/ps1/starter"
+        shell: bash
+
+      - name: Install the gate tools
+        id: setup
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          printf 'materials %s\n' "$(git -C materials rev-parse HEAD)"
+          if ! command -v pdftotext > /dev/null; then
+            brew install poppler
+          fi
+          pdftotext -v 2>&1 | head -1
+          python3 --version
+          cc --version | head -1
+          make --version | head -1
+
+      # The route table sends a macOS student to a native Mac run, so the
+      # student path runs on this runner, not in a container.
+      - name: Gate - student path on the native macOS route
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/student_path.py --route macos --work "$RUNNER_TEMP/work-macos"
+
+      - name: Gate - quoted outputs on macOS (L4)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/outputs.py --platform macos --work "$RUNNER_TEMP/work-macos"
+
+      - name: Gate - kit
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/kit.py --work "$RUNNER_TEMP/work-macos"
+
+      - name: Gate - counts (L3)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py counts --work "$RUNNER_TEMP/work-macos"
+
+      - name: Gate - citations and cross-manual references (L5, L7)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py citations --work "$RUNNER_TEMP/work-macos"
+
+      - name: Gate - rubric to step (L6)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py rubric --work "$RUNNER_TEMP/work-macos"
+
+      - name: Gate - platform route (L2)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py routes --work "$RUNNER_TEMP/work-macos"
+
+      - name: Gate - PDF
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/static.py pdf --work "$RUNNER_TEMP/work-macos"
+
+      - name: Gate - every gate fails on a planted defect
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
+          python3 "$GATES"/selftest.py --work "$RUNNER_TEMP/work-macos"
+
+      - name: Report a failure
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.MATERIALS_ISSUES_TOKEN }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TESTED_REF: ${{ inputs.ref || 'master' }}
+          JOB_NAME: ${{ github.job }}
+          MATRIX_ENTRY: ${{ toJSON(matrix) }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          full="$RUNNER_TEMP/full-output.txt"
+
+          # The public log prints the case names and the pass or fail results.
+          # The full output stays in the file and goes to the private issue.
+          if [ -f "$full" ]; then
+            grep -E '^\[(PASS|FAIL)\]|^[0-9]+/[0-9]+ |^result: |^KTEST VERDICT |^  (ok|fail|warn) |^checks: |^(PASS|FAIL) |^All published checks passed|^verify\.sh: |^self-tests: pass|^shared files: in sync|^no QEMU process is left|^starter .* ok|^exported |^verify: PASS|^Lab [0-9] count|^All Lab [0-9] checks passed|^Group Lab|^[0-9]+ of [0-9]+ steps complete|^Some checks in cases failed|^the reference state imported|^CMSC197_' "$full" || true
+          fi
+
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "MATERIALS_ISSUES_TOKEN is empty. The issue report is skipped."
+            exit 0
+          fi
+
+          # Only a failure reports. The closing job at the end of this workflow
+          # closes the issue, and that job waits for every other job.
+          case "$JOB_STATUS" in
+            failure) ;;
+            *)
+              echo "Job status $JOB_STATUS. This job reports no failure."
+              exit 0
+              ;;
+          esac
+
+          repo=WhiteLicorice/Ren-s-Materials
+          title="CI: $WORKFLOW_NAME failed"
+          body="$RUNNER_TEMP/issue-body.txt"
+          {
+            printf 'Run: %s\n' "$RUN_URL"
+            printf 'Tested ref: %s\n' "$TESTED_REF"
+            printf 'Job: %s\n' "$JOB_NAME"
+            printf 'Matrix: %s\n' "$MATRIX_ENTRY"
+            printf '\n'
+          } > "$body"
+          budget=$(( 60000 - $(wc -c < "$body") ))
+          if [ -f "$full" ]; then
+            tail -c "$budget" "$full" >> "$body"
+          fi
+
+          numbers="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" \
+            --jq ".[] | select(.title == \"$title\") | .number")"
+          number="$(printf '%s\n' "$numbers" | sed -n '1p')"
+
+          if [ -n "$number" ]; then
+            gh issue comment "$number" -R "$repo" --body-file "$body"
+            # The closing job of a run that started after this one may have
+            # closed the issue between the lookup and the comment. A failure
+            # must leave the issue open.
+            state="$(gh api "repos/$repo/issues/$number" --jq '.state')"
+            if [ "$state" = "closed" ]; then
+              gh issue reopen "$number" -R "$repo"
+            fi
+            exit 0
+          fi
+
+          # Two jobs of one run can fail at the same moment. Both find no open
+          # issue and both create one, so the later one folds its report into
+          # the lowest-numbered issue and closes the issue it created.
+          created="$(gh issue create -R "$repo" --title "$title" --body-file "$body")"
+          created="${created##*/}"
+          keep="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" \
+            --jq ".[] | select(.title == \"$title\") | .number" | sort -n | sed -n '1p')"
+          if [ -n "$keep" ] && [ "$keep" != "$created" ]; then
+            gh issue comment "$keep" -R "$repo" --body-file "$body"
+            # A closing job may have closed the kept issue in the same
+            # moment. The failure must leave it open.
+            state="$(gh api "repos/$repo/issues/$keep" --jq '.state')"
+            if [ "$state" = "closed" ]; then
+              gh issue reopen "$keep" -R "$repo"
+            fi
+            gh issue close "$created" -R "$repo" \
+              --comment "Duplicate of #$keep for the same run." || true
+          fi
+
+  # Every job above reports its own failure. This job closes the issue, because
+  # a passing job alone does not mean the run passed: a job that fails later
+  # would open the issue again. It closes only when every job succeeded or was
+  # skipped. A cancelled job is not a pass, so a cancelled run closes nothing.
+  report:
+    needs: [gates, gates-macos]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Close the issue when every job passed
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.MATERIALS_ISSUES_TOKEN }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "MATERIALS_ISSUES_TOKEN is empty. The issue report is skipped."
+            exit 0
+          fi
+
+          # A skipped job is fine. Every other result, including a cancelled
+          # job, keeps the issue open.
+          verdict="$(printf '%s' "$NEEDS" | python3 -c '
+          import json, sys
+          results = [job["result"] for job in json.load(sys.stdin).values()]
+          print("pass" if all(r in ("success", "skipped") for r in results) else "hold")
+          ')"
+          if [ "$verdict" != "pass" ]; then
+            echo "A job did not pass. The issue stays open."
+            exit 0
+          fi
+
+          repo=WhiteLicorice/Ren-s-Materials
+          title="CI: $WORKFLOW_NAME failed"
+          number="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" \
+            --jq ".[] | select(.title == \"$title\") | .number" | sed -n '1p')"
+          if [ -z "$number" ]; then
+            echo "No open issue to close."
+            exit 0
+          fi
+
+          # A newer run may have opened this issue. It names its run in the
+          # body or in a comment. Close the issue only when the newest run it
+          # names is this run or an older one, so an older run cannot report a
+          # pass over a newer failure.
+          body_text="$(gh api "repos/$repo/issues/$number" --jq '.body')"
+          comments="$(gh api --paginate "repos/$repo/issues/$number/comments?per_page=100" --jq '.[].body')"
+          newest="$(printf '%s\n%s\n' "$body_text" "$comments" \
+            | grep -oE "github\.com/$GITHUB_REPOSITORY/actions/runs/[0-9]+" \
+            | sed -n 's|.*/||p' | sort -n | tail -1 || true)"
+          if [ -z "$newest" ]; then
+            echo "The issue names no run. The issue stays open."
+            exit 0
+          fi
+          if [ "$newest" -gt "$RUN_ID" ]; then
+            echo "Run $newest is newer than this run $RUN_ID. The issue stays open."
+            exit 0
+          fi
+          gh issue close "$number" -R "$repo" --comment "Passing run: $RUN_URL"
