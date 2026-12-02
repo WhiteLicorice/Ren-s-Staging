@@ -8,3 +8,4 @@
 - `cmsc-125-c-companion-gates.yml` runs the CMSC 125 C companion manual gates on `ubuntu-24.04` and on `macos-latest`.
 - `cmsc-125-spec-gates.yml` runs the CMSC 125 Spec manual gates on `ubuntu-24.04` and on `macos-latest`.
 - `cmsc-125-ps1-gates.yml` runs the CMSC 125 Problem Set 1 manual gates on `ubuntu-24.04` and `macos-latest`.
+- `cmsc-125-ps2-gates.yml` runs the CMSC 125 Problem Set 2 manual gates on `ubuntu-24.04` and `macos-latest`.
