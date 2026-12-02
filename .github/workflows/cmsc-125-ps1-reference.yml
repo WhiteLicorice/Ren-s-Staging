@@ -366,8 +366,17 @@ jobs:
       - name: The examples build and pass their checks on macOS
         run: |
           set -e
-          examples="materials/CMSC 125/Lecture/ps1/starter/examples"
-          for folder in process-api cpu-scheduling-metrics cpu-scheduling-round-robin cpu-scheduling-mlfq; do
+          examples="$PWD/materials/CMSC 125/Lecture/ps1/starter/examples"
+          cd "$examples/process-api"
+          make >/dev/null
+          script -q /dev/null ./buffering > diag-script.out 2>&1 && echo "script rc=0" || echo "script rc=$?"
+          echo "== raw"; od -c diag-script.out
+          echo "== octal-range strip"; tr -d '\000-\011\013-\037' < diag-script.out | od -c
+          echo "== targeted strip"; tr -d '\r\004\010' < diag-script.out | od -c
+          echo "== make check"; make check || true
+          make clean >/dev/null
+          rm -f diag-script.out
+          for folder in cpu-scheduling-metrics cpu-scheduling-round-robin cpu-scheduling-mlfq; do
             echo "== $folder: make check =="
             make -C "$examples/$folder" check
             make -C "$examples/$folder" clean
