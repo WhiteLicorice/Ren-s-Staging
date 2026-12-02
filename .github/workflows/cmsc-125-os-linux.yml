@@ -89,10 +89,11 @@ jobs:
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 1 companion prints one compile command, with clang on
-          # Ubuntu (cmsc-125-c-companion.md:22-24). Run it on a listing from
-          # that page, extracted from the page itself so the two cannot drift
-          # apart. The listing comes from the student-facing companion, so
-          # printing it shows no reference source.
+          # Ubuntu (cmsc-125-c-companion.md:21-23). Run it on a listing from
+          # that page. Both come from the page itself, extracted from the
+          # page so the two cannot drift apart. The listing comes from the
+          # student-facing companion, so printing it shows no reference
+          # source.
           companion="$GITHUB_WORKSPACE/materials/CMSC 125/Laboratory/lab1/cmsc-125-c-companion.md"
           python3 - "$companion" > listing.c <<'PY'
           import re
@@ -106,12 +107,24 @@ jobs:
           else:
               sys.exit("the companion holds no listing that defines field")
           PY
+          python3 - "$companion" > run-cmd.sh <<'PY'
+          import re
+          import sys
+
+          text = open(sys.argv[1], encoding="utf-8").read()
+          block = re.search(r"```bash\r?\n(.*?)```", text, re.S)
+          if not block:
+              sys.exit("the companion prints no bash command block")
+          cmd = " ".join(block.group(1).replace("\\\n", " ").split())
+          if not cmd.startswith("clang "):
+              sys.exit("the printed command does not start with clang")
+          sys.stdout.write(cmd + "\n")
+          PY
           echo "--- listing.c ---"
           cat listing.c
-          clang -std=c11 -O2 -g3 -Wall -Wextra \
-                --target=riscv32-unknown-elf \
-                -fuse-ld=lld -fno-stack-protector -ffreestanding -nostdlib \
-                -I. -c listing.c
+          echo "--- compile command ---"
+          cat run-cmd.sh
+          bash run-cmd.sh
           test -f listing.o
           # The object targets RV32, so it cannot run on this host. Read its
           # header back to prove the compiler built the target asked for. Then

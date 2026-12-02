@@ -7,7 +7,7 @@
 # The C companion runs natively on Linux and on macOS, and in WSL Ubuntu on
 # Windows, so this suite has an ubuntu-24.04 job and a macos job. The macOS
 # job installs Homebrew's LLVM, because Apple's clang has no 32-bit RISC-V
-# target; the gates use the compiler and the llvm-nm that the manual names.
+# target. The gates use the compiler and the llvm-nm that the manual names.
 #
 # The suite runs in the public repository WhiteLicorice/Ren-s-Staging, so it
 # spends no private Actions minutes. It checks out the private materials
