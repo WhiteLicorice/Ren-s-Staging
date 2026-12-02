@@ -81,7 +81,7 @@ jobs:
           sudo apt-get update
           python3 --version
 
-      - name: Gate - student path, quoted outputs, narrated numbers, messages, and their planted defects, on the Linux route
+      - name: Gate - student path, quoted outputs, narrated numbers, messages, defective patches, and their planted defects, on the Linux route
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           set -euo pipefail
@@ -243,7 +243,7 @@ jobs:
         run: |
           set -euo pipefail
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          for gate in outputs derived messages; do
+          for gate in outputs derived messages defects; do
             python3 "$GATES"/$gate.py --work "$RUNNER_TEMP/work-macos"
           done
 
@@ -262,7 +262,7 @@ jobs:
           set -euo pipefail
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           python3 "$GATES"/selftest.py --work "$RUNNER_TEMP/work-macos"
-          python3 "$GATES"/selftest.py student-path outputs derived messages --public "$RUNNER_TEMP/public" --work "$RUNNER_TEMP/work-macos"
+          python3 "$GATES"/selftest.py student-path outputs derived messages defects --public "$RUNNER_TEMP/public" --work "$RUNNER_TEMP/work-macos"
 
       - name: Report a failure
         if: always()
