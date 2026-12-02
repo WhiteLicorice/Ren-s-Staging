@@ -359,6 +359,31 @@ jobs:
           python3 --version
         shell: bash
 
+      # The manual and the example READMEs send a Mac student to the example
+      # folders natively. This step proves those folders build and pass their
+      # own checks on macOS. file-descriptors runs every program except
+      # zombie.c, which reads /proc, a Linux interface.
+      - name: The examples build and pass their checks on macOS
+        run: |
+          set -e
+          examples="materials/CMSC 125/Lecture/ps1/starter/examples"
+          for folder in process-api cpu-scheduling-metrics cpu-scheduling-round-robin cpu-scheduling-mlfq; do
+            echo "== $folder: make check =="
+            make -C "$examples/$folder" check
+            make -C "$examples/$folder" clean
+          done
+          echo "== file-descriptors: every program except zombie.c =="
+          cd "$examples/file-descriptors"
+          make fd_table redirect pipe_basic pipe_eof orphan signal_kill
+          for ex in fd_table redirect pipe_basic pipe_eof orphan signal_kill; do
+            ./"$ex" > example.out 2>&1
+            cmp -s "expected/$ex.txt" example.out
+            echo "$ex: ok"
+          done
+          rm -f example.out
+          make clean
+        shell: bash
+
       # verify.sh copies the starter to a temporary directory. It overlays
       # reference/src/*.c, runs the starter's own check.sh, and then runs four
       # private checks. Expect 57/57 cases and exit 0. The fork-failure check
