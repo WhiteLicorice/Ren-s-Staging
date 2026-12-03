@@ -475,7 +475,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 4 manual prints this command at cmsc-125-lab4.md:711-714 and
+          # The Lab 4 manual prints this command at cmsc-125-lab4.md:724-727 and
           # the CC prefix at :720.
           set +e
           out="$(bash tests/run-tests.sh --case stage4_persistence --source tests/cases/stage4_persistence.c --assertions 3 --boots 2 2>&1)"
