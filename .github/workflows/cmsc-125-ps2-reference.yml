@@ -2,7 +2,7 @@
 # instructor reference overlaid. It expects a clean pass.
 #
 # The starter repository has its own workflow, and that run is red on purpose:
-# the starter ships four unimplemented files, so it passes 6 of its 104 cases.
+# the starter ships four unimplemented files, so it passes 6 of its 107 cases.
 # That number says nothing about whether the assignment can be finished. This
 # workflow answers that question, and it lives here because this is the only
 # repository holding the solution.
@@ -61,8 +61,8 @@ jobs:
 
       # verify.sh copies the starter to a temporary directory. It overlays
       # reference/src/*.c, runs the starter's own check.sh, and then runs four
-      # private checks and the runner's own self-tests. Expect 104/104 cases,
-      # 4/4 private checks, 30/30 self-tests, and exit 0.
+      # private checks and the runner's own self-tests. Expect 107/107 cases,
+      # 4/4 private checks, 32/32 self-tests, and exit 0.
       - name: Run the published checks with the solution overlaid
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
@@ -330,7 +330,7 @@ jobs:
         shell: bash
 
       # The macOS setup section prints xcode-select --install, brew --version,
-      # and brew install python (cmsc-125-ps2.md:592, :599, :605), and it runs
+      # and brew install python (cmsc-125-ps2.md:584, :591, :610), and it runs
       # the last two only when Python is older than 3.9. The installer is
       # interactive, so the step checks its result instead: a compiler, make,
       # Homebrew, and the Python floor the manual names. A runner carries full
@@ -355,8 +355,8 @@ jobs:
 
       # verify.sh copies the starter to a temporary directory. It overlays
       # reference/src/*.c, runs the starter's own check.sh, and then runs four
-      # private checks and the runner's own self-tests. Expect 104/104 cases,
-      # 4/4 private checks, 30/30 self-tests, and exit 0.
+      # private checks and the runner's own self-tests. Expect 107/107 cases,
+      # 4/4 private checks, 32/32 self-tests, and exit 0.
       - name: Run the published checks with the solution overlaid
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
