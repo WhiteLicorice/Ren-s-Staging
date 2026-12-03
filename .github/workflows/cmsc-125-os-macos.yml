@@ -247,8 +247,9 @@ jobs:
         working-directory: "materials/CMSC 125/Laboratory/os-reference"
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 4 manual prints make disk-mac in its six-command block
-          # (cmsc-125-lab4.md:390). Run it as printed and read the size back.
+          # The Lab 4 manual names make disk-mac and make test-disk-mac
+          # (cmsc-125-lab4.md:465), and states the 10,240-byte image at :133.
+          # Run it as printed and read the size back.
           make disk-mac
           size=$(wc -c < build/disk.tar)
           echo "build/disk.tar is $size bytes"
@@ -258,8 +259,8 @@ jobs:
         working-directory: "materials/CMSC 125/Laboratory/os-reference"
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 1 manual prints this command at cmsc-125-lab1.md:373 and
-          # the CC prefix at :376. The case is the listing the manual has the
+          # The Lab 1 manual prints this command at cmsc-125-lab1.md:388 and
+          # the CC prefix at :395. The case is the listing the manual has the
           # student save as tests/cases/order.c, so extract it from the page.
           python3 - "$GITHUB_WORKSPACE/materials/CMSC 125/Laboratory/lab1/cmsc-125-lab1.md" > tests/cases/order.c <<'PY'
           import re
@@ -285,8 +286,8 @@ jobs:
         working-directory: "materials/CMSC 125/Laboratory/os-reference"
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 2 manual prints this command at cmsc-125-lab2.md:413 and
-          # the CC prefix at :416. The case is the listing the manual has the
+          # The Lab 2 manual prints this command at cmsc-125-lab2.md:464 and
+          # the CC prefix at :471. The case is the listing the manual has the
           # student save as tests/cases/flags.c, so extract it from the page.
           python3 - "$GITHUB_WORKSPACE/materials/CMSC 125/Laboratory/lab2/cmsc-125-lab2.md" > tests/cases/flags.c <<'PY'
           import re
@@ -312,8 +313,8 @@ jobs:
         working-directory: "materials/CMSC 125/Laboratory/os-reference"
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 3 manual prints this command at cmsc-125-lab3.md:490-491
-          # and the CC prefix at :498.
+          # The Lab 3 manual prints this command at cmsc-125-lab3.md:528-531
+          # and the CC prefix at :541.
           set +e
           out="$(CC=$(brew --prefix)/opt/llvm/bin/clang bash tests/run-tests.sh --case stage3_user_app --source tests/cases/stage3_user_app.c --assertions 4 2>&1)"
           rc=$?
@@ -326,8 +327,8 @@ jobs:
         working-directory: "materials/CMSC 125/Laboratory/os-reference"
         run: |
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 4 manual prints this command at cmsc-125-lab4.md:676 and
-          # the CC prefix at :680.
+          # The Lab 4 manual prints this command at cmsc-125-lab4.md:711-714 and
+          # the CC prefix at :720.
           set +e
           out="$(CC=$(brew --prefix)/opt/llvm/bin/clang bash tests/run-tests.sh --case stage4_persistence --source tests/cases/stage4_persistence.c --assertions 3 --boots 2 2>&1)"
           rc=$?

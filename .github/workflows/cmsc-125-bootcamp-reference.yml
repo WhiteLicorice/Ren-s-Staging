@@ -9,15 +9,15 @@
 #
 #   * Windows runs Ubuntu inside Windows Subsystem for Linux 2. The manual
 #     prints `wsl --install` and then every course command inside Ubuntu. The
-#     `windows-2025` job follows that route and runs the same commands inside
+#     `windows` job follows that route and runs the same commands inside
 #     the distribution. Probe run 44644114479 proved that WSL2 starts on a
 #     hosted Windows runner and that `qemu-riscv32` runs inside it.
 #   * macOS runs Ubuntu in a virtual machine, because `qemu-riscv32` is a
 #     Linux and BSD host program. The manual prints UTM and the Ubuntu 24.04
 #     server image. A hosted macOS runner cannot run a nested virtual machine,
-#     so the `ubuntu-24.04` job is the proof of the Ubuntu that route installs.
+#     so the `reference` job is the proof of the Ubuntu that route installs.
 #     The macOS-side steps (UTM, the Ubuntu installer) are not exercised here.
-#   * Linux is native, and the `ubuntu-24.04` job is that route.
+#   * Linux is native, and the `reference` job is that route.
 #
 # The suite runs in the public repository WhiteLicorice/Ren-s-Staging, so it
 # spends no private Actions minutes. It checks out the private materials
@@ -110,8 +110,10 @@ jobs:
           test "$(zig version)" = "$ZIG_VERSION"
 
       # The bundle build copies files and checks each bundle against its
-      # manifest. It needs pdftotext, because one release check reads the psABI
-      # PDF.
+      # manifest. It needs pdftotext, because the release checks read PDF text.
+      # `check_helper_names` reads every block-4 bundle PDF
+      # (`make-bootcamp-bundles.sh:255-263`), and `leak_check.py` reads each
+      # paper PDF and checks the psABI PDF by hash only (`leak_check.py:126-130`).
       - name: Build the bundles and check them against their manifests
         run: |
           set -euo pipefail
@@ -257,8 +259,10 @@ jobs:
           if ($kernel -notmatch 'WSL2') { throw "Ubuntu did not start at version 2: $kernel" }
 
       # The install lines are the ones the b1 manual prints for Ubuntu, in
-      # Part 5. poppler-utils is added because one release check reads the psABI
-      # PDF.
+      # Part 5. poppler-utils is added because the release checks read PDF text.
+      # `check_helper_names` reads every block-4 bundle PDF
+      # (`make-bootcamp-bundles.sh:255-263`). `leak_check.py` reads each paper
+      # PDF and checks the psABI PDF by hash only (`leak_check.py:126-130`).
       - name: Install the toolchain the manual prints for Ubuntu
         run: |
           $script = @'

@@ -184,7 +184,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 1 manual prints make and make run (cmsc-125-lab1.md:172-173).
+          # The Lab 1 manual prints make and make run (cmsc-125-lab1.md:187-188).
           make
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
@@ -257,7 +257,7 @@ jobs:
           cd "materials/CMSC 125/Laboratory/os-starter"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
           # The Lab 1 manual prints this command and its exit code
-          # (cmsc-125-lab1.md:215-224).
+          # (cmsc-125-lab1.md:229-237).
           set +e
           out="$(make test STAGE=1 2>&1)"
           rc=$?
@@ -296,7 +296,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 2 manual prints this command (cmsc-125-lab2.md:253).
+          # The Lab 2 manual prints this command (cmsc-125-lab2.md:291-293).
           make test STAGE=2
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
@@ -313,7 +313,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 3 manual prints this command (cmsc-125-lab3.md:273).
+          # The Lab 3 manual prints this command (cmsc-125-lab3.md:305-307).
           make test STAGE=3
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
@@ -354,8 +354,8 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 4 manual prints make disk and its macOS form
-          # (cmsc-125-lab4.md:480). Run the Linux form and read the size back.
+          # The Lab 4 manual states that a one-file disk image is 10,240 bytes
+          # (cmsc-125-lab4.md:133). `make disk` builds it. Read the size back.
           make disk
           size=$(wc -c < build/disk.tar)
           echo "build/disk.tar is $size bytes"
@@ -375,10 +375,10 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 1 manual prints this command at cmsc-125-lab1.md:373. The
+          # The Lab 1 manual prints this command at cmsc-125-lab1.md:388. The
           # case is the listing the manual has the student save as
           # tests/cases/order.c. Extract it from the page. The macOS suite adds
-          # a CC prefix here (cmsc-125-lab1.md:376). Ubuntu's clang is the
+          # a CC prefix here (cmsc-125-lab1.md:395). Ubuntu's clang is the
           # compiler make already selects, so the command runs as printed.
           python3 - "$GITHUB_WORKSPACE/materials/CMSC 125/Laboratory/lab1/cmsc-125-lab1.md" > tests/cases/order.c <<'PY'
           import re
@@ -414,8 +414,8 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 2 manual prints this command at cmsc-125-lab2.md:413 and
-          # the CC prefix at :416. The case is the listing the manual has the
+          # The Lab 2 manual prints this command at cmsc-125-lab2.md:464 and
+          # the CC prefix at :471. The case is the listing the manual has the
           # student save as tests/cases/flags.c. Extract it from the page.
           python3 - "$GITHUB_WORKSPACE/materials/CMSC 125/Laboratory/lab2/cmsc-125-lab2.md" > tests/cases/flags.c <<'PY'
           import re
@@ -451,8 +451,8 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 3 manual prints this command at cmsc-125-lab3.md:490-491
-          # and the CC prefix at :498.
+          # The Lab 3 manual prints this command at cmsc-125-lab3.md:528-531
+          # and the CC prefix at :541.
           set +e
           out="$(bash tests/run-tests.sh --case stage3_user_app --source tests/cases/stage3_user_app.c --assertions 4 2>&1)"
           rc=$?
@@ -475,8 +475,8 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 4 manual prints this command at cmsc-125-lab4.md:676 and
-          # the CC prefix at :680.
+          # The Lab 4 manual prints this command at cmsc-125-lab4.md:711-714 and
+          # the CC prefix at :720.
           set +e
           out="$(bash tests/run-tests.sh --case stage4_persistence --source tests/cases/stage4_persistence.c --assertions 3 --boots 2 2>&1)"
           rc=$?
@@ -499,7 +499,7 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 4 manual prints this command (cmsc-125-lab4.md:428).
+          # The Lab 4 manual prints this command (cmsc-125-lab4.md:455-457).
           make test STAGE=4
           '@
           [IO.File]::WriteAllText("$env:RUNNER_TEMP/step.sh", ($script -replace "`r`n", "`n"))
@@ -545,8 +545,8 @@ jobs:
           $script = @'
           cd "materials/CMSC 125/Laboratory/os-reference"
           exec >> "$RUNNER_TEMP/full-output.txt" 2>&1
-          # The Lab 4 manual prints this command and its 43-check count
-          # (cmsc-125-lab4.md:431-434).
+          # The Lab 4 manual prints this command and its 51-check count
+          # (cmsc-125-lab4.md:459-463).
           set +e
           out="$(make test-harness 2>&1)"
           rc=$?
