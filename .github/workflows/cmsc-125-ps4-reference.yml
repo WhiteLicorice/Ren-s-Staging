@@ -2,7 +2,7 @@
 # instructor reference overlaid. It expects a clean pass.
 #
 # The starter repository has its own workflow, and that run is red on purpose:
-# the starter ships five unimplemented files, so it passes 8 of its 52 cases.
+# the starter ships five unimplemented files, so it passes 16 of its 71 cases.
 # That number says nothing about whether the assignment can be finished. This
 # workflow answers that question, and it lives here because this is the only
 # repository holding the solution.
@@ -61,8 +61,8 @@ jobs:
 
       # verify.sh copies the starter to a new work directory. It overlays
       # reference/src/*.c, runs the starter's own check.sh, runs the student
-      # case, then runs both self-test files. Expect 52/52 cases, 5/5
-      # invariant checks, 1/1 student case, 13/13 and 7/7 self-tests, and
+      # case, then runs both self-test files. Expect 71/71 cases, 5/5
+      # invariant checks, 1/1 student case, 13/13 and 11/11 self-tests, and
       # exit 0.
       - name: Run the published checks with the solution overlaid
         run: |
